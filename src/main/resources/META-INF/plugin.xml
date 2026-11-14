@@ -1,0 +1,21 @@
+<idea-plugin>
+    <id>dev.agenteca</id>
+    <name>Agenteca</name>
+    <vendor url="https://github.com/agenteca">Agenteca</vendor>
+    <description><![CDATA[
+        Parcourez un catalogue d'agents IA, lisez ce qu'un paquet contient, installez-le et tenez-le à jour
+        pour Claude Code, Codex, GitHub Copilot et Cursor.<br/><br/>
+        Le plugin est une coque fine au-dessus de la commande <code>ahub</code> : rien n'est écrit sans que
+        le plan (fichiers, hooks, serveurs MCP, scan de sécurité) vous ait été montré.
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="Agenteca" anchor="right" icon="AllIcons.Nodes.PpLib"
+                    factoryClass="dev.agenteca.AgentecaToolWindowFactory"/>
+        <applicationService serviceImplementation="dev.agenteca.AgentecaSettings"/>
+        <applicationConfigurable parentId="tools" id="dev.agenteca.settings" displayName="Agenteca"
+                                 instance="dev.agenteca.AgentecaConfigurable"/>
+    </extensions>
+</idea-plugin>

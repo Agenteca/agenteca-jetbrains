@@ -1,0 +1,68 @@
+package dev.agenteca
+
+import com.intellij.openapi.components.PersistentStateComponent
+import com.intellij.openapi.components.State
+import com.intellij.openapi.components.Storage
+import com.intellij.openapi.components.service
+import com.intellij.openapi.options.Configurable
+import com.intellij.ui.components.JBTextField
+import com.intellij.util.ui.FormBuilder
+import javax.swing.JComponent
+
+@State(name = "AgentecaSettings", storages = [Storage("agenteca.xml")])
+class AgentecaSettings : PersistentStateComponent<AgentecaSettings.State> {
+    class State {
+        var ahubPath: String = "ahub"
+        var tools: String = ""
+    }
+
+    private var state = State()
+
+    override fun getState(): State = state
+
+    override fun loadState(loaded: State) {
+        state = loaded
+    }
+
+    val ahubPath: String get() = state.ahubPath.ifBlank { "ahub" }
+
+    /** Outils visés à l'installation ; vide : ceux du manifeste ou ceux détectés. */
+    val tools: List<String> get() = state.tools.split(',').map(String::trim).filter { it in SUPPORTED_TOOLS }
+
+    companion object {
+        val SUPPORTED_TOOLS = listOf("claude", "codex", "copilot", "cursor")
+        fun getInstance(): AgentecaSettings = service()
+    }
+}
+
+class AgentecaConfigurable : Configurable {
+    private val pathField = JBTextField()
+    private val toolsField = JBTextField()
+
+    override fun getDisplayName(): String = "Agenteca"
+
+    override fun createComponent(): JComponent = FormBuilder.createFormBuilder()
+        .addLabeledComponent("Commande ahub :", pathField)
+        .addTooltip("Chemin de la commande ahub. Par défaut, elle est cherchée dans le PATH (npm install -g @agenteca/cli).")
+        .addLabeledComponent("Outils visés :", toolsField)
+        .addTooltip("Séparés par des virgules : claude, codex, copilot, cursor. Vide : ceux du manifeste, sinon ceux détectés.")
+        .addComponentFillVertically(javax.swing.JPanel(), 0)
+        .panel
+
+    override fun isModified(): Boolean {
+        val s = AgentecaSettings.getInstance().state
+        return pathField.text != s.ahubPath || toolsField.text != s.tools
+    }
+
+    override fun apply() {
+        val s = AgentecaSettings.getInstance().state
+        s.ahubPath = pathField.text.trim()
+        s.tools = toolsField.text.trim()
+    }
+
+    override fun reset() {
+        val s = AgentecaSettings.getInstance().state
+        pathField.text = s.ahubPath
+        toolsField.text = s.tools
+    }
+}
