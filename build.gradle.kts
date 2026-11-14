@@ -31,6 +31,9 @@ kotlin {
         // Niveau de langage de la bibliothèque Kotlin fournie par la plateforme 2025.3.
         apiVersion.set(KotlinVersion.KOTLIN_2_2)
         languageVersion.set(KotlinVersion.KOTLIN_2_2)
+        // Pas de méthodes-ponts pour les interfaces Kotlin de la plateforme : sinon le plugin
+        // « redéfinit » malgré lui des méthodes dépréciées ou expérimentales de ToolWindowFactory.
+        freeCompilerArgs.add("-jvm-default=no-compatibility")
     }
 }
 
@@ -43,7 +46,9 @@ intellijPlatform {
     }
     pluginVerification {
         ides {
-            recommended()
+            // Par défaut, l'IDE de compilation, déjà téléchargé. Avec -PverifyRecommended : toutes les
+            // versions recommandées par JetBrains (des dizaines de gigaoctets, à réserver à la CI).
+            if (providers.gradleProperty("verifyRecommended").isPresent) recommended() else current()
         }
     }
 }

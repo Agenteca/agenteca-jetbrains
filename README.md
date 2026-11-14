@@ -48,6 +48,7 @@ Le plugin n'embarque aucune bibliothèque : Kotlin et Gson sont ceux de l'IDE.
 ## Vérifié, non vérifié
 
 - Vérifié : compilation contre IntelliJ IDEA 2025.3 ; 13 tests unitaires, dont la lecture de **vraies sorties** de `ahub` 0.1.0 (`src/test/resources/fixtures`).
+- Vérifié : le vérificateur de plugins de JetBrains (`verifyPlugin`) le déclare compatible avec IntelliJ IDEA 2025.3 (IU-253), sans usage d'API dépréciée, expérimentale ou interne.
 - Non vérifié : l'interface elle-même. Le plugin n'a jamais été lancé dans un IDE : la fenêtre d'outils, les dialogues et les réglages n'ont été ni vus ni testés. C'est le premier point à contrôler (`./gradlew runIde`).
 - Non vérifié : les IDE autres qu'IntelliJ IDEA, et macOS ou Windows.
 
@@ -66,6 +67,8 @@ Il faut un JDK 21 ; s'il manque, Gradle le télécharge.
 ```bash
 ./gradlew runIde
 ```
+
+`./gradlew verifyPlugin` vérifie contre l'IDE de compilation. Avec `-PverifyRecommended`, contre toutes les versions recommandées par JetBrains : des dizaines de gigaoctets de téléchargement, à réserver à la CI.
 
 Le premier lancement télécharge la plateforme IntelliJ (plusieurs gigaoctets dans le cache de Gradle).
 
