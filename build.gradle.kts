@@ -44,6 +44,10 @@ intellijPlatform {
             untilBuild = provider { null }
         }
     }
+    publishing {
+        // Marketplace token, read from the environment by the release workflow. Never commit it.
+        token = providers.environmentVariable("PUBLISH_TOKEN")
+    }
     pluginVerification {
         ides {
             // Par défaut, l'IDE de compilation, déjà téléchargé. Avec -PverifyRecommended : toutes les
