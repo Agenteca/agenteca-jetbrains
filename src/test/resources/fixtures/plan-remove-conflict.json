@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "1.0",
+  "command": "remove",
+  "ok": true,
+  "data": {
+    "applied": false,
+    "dryRun": true,
+    "planHash": "20299574a3c718f17c2f8ca33f7229a31510345999d741933c08a417412677de",
+    "scope": "project",
+    "targets": [
+      "claude"
+    ],
+    "packages": [],
+    "removedPackages": [
+      "local:./pkg"
+    ],
+    "files": [],
+    "removals": [
+      {
+        "path": ".claude/skills/hello/SKILL.md",
+        "action": "conflict"
+      }
+    ],
+    "configFiles": [
+      {
+        "path": ".claude/settings.json",
+        "kind": "hooks",
+        "action": "delete",
+        "changes": [
+          "- hooks.Stop"
+        ],
+        "conflicts": []
+      },
+      {
+        "path": ".mcp.json",
+        "kind": "mcp",
+        "action": "delete",
+        "changes": [
+          "- mcpServers.tracker"
+        ],
+        "conflicts": []
+      }
+    ],
+    "executables": [],
+    "scan": {
+      "blocked": false,
+      "summary": {
+        "critical": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "findings": []
+    },
+    "conflicts": [
+      {
+        "path": ".claude/skills/hello/SKILL.md",
+        "reason": "modified",
+        "message": "« .claude/skills/hello/SKILL.md » a été modifié à la main : il ne sera pas supprimé sans accord"
+      }
+    ]
+  },
+  "warnings": [],
+  "error": null
+}

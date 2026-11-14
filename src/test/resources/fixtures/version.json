@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "1.0",
+  "command": "version",
+  "ok": true,
+  "data": {
+    "version": "0.1.0",
+    "schemaVersion": "1.0",
+    "coreVersion": "0.1.0",
+    "node": "v22.22.1"
+  },
+  "warnings": [],
+  "error": null
+}

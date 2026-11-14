@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0",
+  "command": "add",
+  "ok": false,
+  "data": null,
+  "warnings": [],
+  "error": {
+    "code": "NO_TARGET",
+    "message": "aucun outil cible détecté. Indiquez-le avec --tool (claude, codex, copilot, cursor) ou déclarez « targets: » dans apm.yml."
+  }
+}

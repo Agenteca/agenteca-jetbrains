@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.0",
+  "command": "search",
+  "ok": true,
+  "data": {
+    "query": "demo",
+    "results": [
+      {
+        "name": "demo-pack",
+        "source": "acme/demo-pack#v1.0.0",
+        "description": "Paquet de démonstration",
+        "version": "v1.0.0",
+        "tools": [
+          "claude",
+          "cursor"
+        ],
+        "registry": "tests"
+      }
+    ],
+    "failures": []
+  },
+  "warnings": [],
+  "error": null
+}

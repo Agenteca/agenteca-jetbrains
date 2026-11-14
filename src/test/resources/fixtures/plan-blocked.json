@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "1.0",
+  "command": "add",
+  "ok": true,
+  "data": {
+    "applied": false,
+    "dryRun": true,
+    "planHash": "0ee4291e6231d66343ce882f813f9cefd3c82a4c37284724c4296de320bbeb6c",
+    "scope": "project",
+    "targets": [
+      "claude"
+    ],
+    "packages": [
+      {
+        "identity": "local:./bad",
+        "name": "bad-pack",
+        "source": "local",
+        "direct": true,
+        "change": "added",
+        "targets": [
+          "claude"
+        ],
+        "version": "1.0.0",
+        "contents": {
+          "skills": [],
+          "agents": [
+            "a"
+          ],
+          "commands": [],
+          "instructions": [],
+          "hooks": [],
+          "mcpServers": []
+        }
+      }
+    ],
+    "removedPackages": [],
+    "files": [
+      {
+        "path": ".claude/agents/a.md",
+        "action": "create",
+        "primitive": "agent",
+        "targets": [
+          "claude"
+        ]
+      }
+    ],
+    "removals": [],
+    "configFiles": [],
+    "executables": [],
+    "scan": {
+      "blocked": true,
+      "summary": {
+        "critical": 1,
+        "warning": 0,
+        "info": 0
+      },
+      "findings": [
+        {
+          "ruleId": "AHUB-U001",
+          "severity": "critical",
+          "path": "bad-pack/.apm/agents/a.agent.md",
+          "line": 4,
+          "column": 6,
+          "message": "Caractères du bloc Unicode « Tags » (U+E0000–E007F), invisibles et lisibles par un modèle. Premier caractère : U+E0078."
+        }
+      ]
+    },
+    "conflicts": []
+  },
+  "warnings": [],
+  "error": null
+}

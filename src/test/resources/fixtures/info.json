@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "1.0",
+  "command": "info",
+  "ok": true,
+  "data": {
+    "dep": "./pkg",
+    "identity": "local:./pkg",
+    "name": "demo-pack",
+    "layout": "apm_package",
+    "contents": {
+      "skills": [
+        "hello"
+      ],
+      "agents": [],
+      "commands": [],
+      "instructions": [],
+      "hooks": [
+        "notify"
+      ],
+      "mcpServers": [
+        "tracker"
+      ]
+    },
+    "mcpServers": [
+      {
+        "name": "tracker",
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@example/tracker"
+        ]
+      }
+    ],
+    "dependencies": [],
+    "files": [
+      {
+        "path": "apm.yml",
+        "size": 215,
+        "text": "name: demo-pack\nversion: 1.0.0\ndescription: Paquet de démonstration\nlicense: Apache-2.0\ndependencies:\n  mcp:\n    - {name: tracker, registry: false, transport: stdio, command: npx, args: [\"-y\", \"@example/tracker\"]}\n"
+      },
+      {
+        "path": ".apm/skills/hello/SKILL.md",
+        "size": 55,
+        "text": "---\nname: hello\ndescription: Dit bonjour.\n---\nBonjour.\n"
+      },
+      {
+        "path": ".apm/hooks/notify.json",
+        "size": 73,
+        "text": "{\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"echo fin\"}]}]}}\n"
+      }
+    ],
+    "scan": {
+      "blocked": false,
+      "summary": {
+        "critical": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "findings": []
+    },
+    "version": "1.0.0",
+    "description": "Paquet de démonstration",
+    "license": "Apache-2.0"
+  },
+  "warnings": [],
+  "error": null
+}

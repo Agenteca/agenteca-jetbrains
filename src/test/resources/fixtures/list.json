@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "1.0",
+  "command": "list",
+  "ok": true,
+  "data": {
+    "scope": "project",
+    "packages": [
+      {
+        "identity": "local:./pkg",
+        "name": "demo-pack",
+        "source": "local",
+        "direct": true,
+        "targets": [
+          "claude"
+        ],
+        "files": [
+          ".claude/skills/hello/SKILL.md"
+        ],
+        "mergedFiles": [
+          ".claude/settings.json",
+          ".mcp.json"
+        ],
+        "version": "1.0.0"
+      }
+    ]
+  },
+  "warnings": [],
+  "error": null
+}

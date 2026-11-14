@@ -1,0 +1,110 @@
+{
+  "schemaVersion": "1.0",
+  "command": "add",
+  "ok": true,
+  "data": {
+    "applied": true,
+    "dryRun": false,
+    "planHash": "3755246719b59d3888bb1ae05533c2335adea9d2263b3203b727f298a2ef7429",
+    "scope": "project",
+    "targets": [
+      "claude"
+    ],
+    "packages": [
+      {
+        "identity": "local:./pkg",
+        "name": "demo-pack",
+        "source": "local",
+        "direct": true,
+        "change": "added",
+        "targets": [
+          "claude"
+        ],
+        "version": "1.0.0",
+        "contents": {
+          "skills": [
+            "hello"
+          ],
+          "agents": [],
+          "commands": [],
+          "instructions": [],
+          "hooks": [
+            "notify"
+          ],
+          "mcpServers": [
+            "tracker"
+          ]
+        }
+      }
+    ],
+    "removedPackages": [],
+    "files": [
+      {
+        "path": ".claude/skills/hello/SKILL.md",
+        "action": "create",
+        "primitive": "skill",
+        "targets": [
+          "claude"
+        ]
+      }
+    ],
+    "removals": [],
+    "configFiles": [
+      {
+        "path": ".claude/settings.json",
+        "kind": "hooks",
+        "action": "create",
+        "changes": [
+          "+ hooks.Stop"
+        ],
+        "conflicts": []
+      },
+      {
+        "path": ".mcp.json",
+        "kind": "mcp",
+        "action": "create",
+        "changes": [
+          "+ mcpServers.tracker"
+        ],
+        "conflicts": []
+      }
+    ],
+    "executables": [
+      {
+        "kind": "hook",
+        "target": "claude",
+        "name": "notify",
+        "detail": "Stop",
+        "command": "echo fin"
+      },
+      {
+        "kind": "mcp",
+        "target": "claude",
+        "name": "tracker",
+        "detail": "stdio",
+        "command": "npx -y @example/tracker"
+      }
+    ],
+    "scan": {
+      "blocked": false,
+      "summary": {
+        "critical": 0,
+        "warning": 0,
+        "info": 0
+      },
+      "findings": []
+    },
+    "conflicts": [],
+    "result": {
+      "written": [
+        ".claude/skills/hello/SKILL.md",
+        ".claude/settings.json",
+        ".mcp.json"
+      ],
+      "removed": [],
+      "skipped": []
+    }
+  },
+  "warnings": [],
+  "error": null
+}
