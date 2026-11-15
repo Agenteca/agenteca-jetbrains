@@ -1,60 +1,67 @@
-# Agenteca pour les IDE JetBrains
+# Agenteca for JetBrains IDEs
 
-Parcourez un catalogue d'agents IA, lisez ce qu'un paquet contient, installez-le et tenez-le à jour — pour Claude Code, Codex, GitHub Copilot et Cursor — depuis IntelliJ IDEA et les autres IDE JetBrains (2025.3 et suivants).
+Browse a catalog of AI agents, read what a package contains, install it and keep it up to date — for Claude Code, Codex, GitHub Copilot and Cursor — from IntelliJ IDEA and the other JetBrains IDEs (2025.3 and later).
 
-> État : 0.1.0, non publié sur le JetBrains Marketplace.
+> Status: 0.1.0, not published on the JetBrains Marketplace.
 
-## Prérequis
+## Requirements
 
-Le plugin est une coque fine au-dessus de la commande `ahub` : il ne contient aucune logique d'installation.
+The plugin is a thin shell over the `ahub` command: it contains no installation logic.
 
 ```bash
 npm install -g @agenteca/cli
 ```
 
-Si `ahub` n'est pas trouvé, indiquez son chemin dans **Réglages > Outils > Agenteca**.
+If `ahub` is not found, set its path in **Settings > Tools > Agenteca**.
 
-## Ce qu'il fait
+## What it does
 
-Une fenêtre d'outils **Agenteca**, à droite, avec trois onglets :
+An **Agenteca** tool window, on the right, with three tabs:
 
-| Onglet | Contenu | Actions |
+| Tab | Content | Actions |
 |---|---|---|
-| **Installés** | Paquets du projet | Installer un paquet, voir le contenu, retirer |
-| **Mises à jour** | Paquets à mettre à jour | Mettre à jour, tout mettre à jour |
-| **Catalogue** | Paquets des registres configurés | Chercher, voir le contenu, installer |
+| **Installed** | Packages of the project | Install a package, show content, remove |
+| **Updates** | Packages to update | Update, update all |
+| **Catalog** | Packages of the configured registries | Search, show content, install |
 
-## Rien n'est écrit sans votre accord
+## Nothing is written without your agreement
 
-1. Le plugin demande le **plan** à `ahub` et l'affiche : fichiers écrits ou retirés, fichiers de configuration modifiés, hooks et serveurs MCP avec leur commande exacte, résultat du scan de sécurité.
-2. Vous cliquez sur **Appliquer**, ou vous annulez.
-3. `ahub` applique ce plan exact ; si le dépôt a changé entre-temps, il refuse.
+1. The plugin asks `ahub` for the **plan** and shows it: files written or removed, configuration files modified, hooks and MCP servers with their exact command, result of the security scan.
+2. You click **Apply**, or you cancel.
+3. `ahub` applies that exact plan; if the repository changed in between, it refuses.
 
-- Un paquet dont le scan relève un **problème critique** ne peut pas être installé depuis le plugin.
-- Un **fichier modifié à la main** n'est écrasé ou supprimé qu'après un accord distinct, qui liste ces fichiers.
-- Le contenu d'un paquet s'ouvre comme **texte brut en lecture seule**.
+- A package whose scan finds a **critical problem** cannot be installed from the plugin.
+- A **file edited by hand** is only overwritten or deleted after a separate agreement, which lists those files.
+- The content of a package opens as **read-only plain text**.
 
-## Comment il est fait
+## Languages
 
-| Fichier | Rôle |
+The plugin follows the language of the IDE: English, French, Spanish, Chinese and Hindi. It passes the same language to `ahub` (`AHUB_LANG`).
+
+Texts live in `src/main/resources/messages/AgentecaBundle.properties` (English) and `AgentecaBundle_<language>.properties`. `TextsTest` fails when a text is missing from a language, has different placeholders, or is no longer used by the code.
+
+## How it is built
+
+| File | Purpose |
 |---|---|
-| `AhubModel.kt` | Lecture du contrat `ahub --json` et texte du plan. Sans dépendance à la plateforme. |
-| `AhubCli.kt` | Construction des lignes de commande |
-| `AgentecaToolWindowFactory.kt` | Fenêtre d'outils, actions, dialogues ; lance `ahub` avec `GeneralCommandLine` |
-| `AgentecaSettings.kt` | Réglages |
+| `AhubModel.kt` | Reading of the `ahub --json` contract and text of the plan. No dependency on the platform. |
+| `AhubCli.kt` | Building of the command lines |
+| `Texts.kt` | Texts in the language of the IDE (plain `ResourceBundle`, testable without an IDE) |
+| `AgentecaToolWindowFactory.kt` | Tool window, actions, dialogs; runs `ahub` with `GeneralCommandLine` |
+| `AgentecaSettings.kt` | Settings |
 
-Le plugin n'embarque aucune bibliothèque : Kotlin et Gson sont ceux de l'IDE.
+The plugin bundles no library: Kotlin and Gson are those of the IDE.
 
-## Vérifié, non vérifié
+## Checked, not checked
 
-- Vérifié : compilation contre IntelliJ IDEA 2025.3 ; 13 tests unitaires, dont la lecture de **vraies sorties** de `ahub` 0.1.0 (`src/test/resources/fixtures`).
-- Vérifié : le vérificateur de plugins de JetBrains (`verifyPlugin`) le déclare compatible avec IntelliJ IDEA 2025.3 (IU-253), sans usage d'API dépréciée, expérimentale ou interne.
-- Non vérifié : l'interface elle-même. Le plugin n'a jamais été lancé dans un IDE : la fenêtre d'outils, les dialogues et les réglages n'ont été ni vus ni testés. C'est le premier point à contrôler (`./gradlew runIde`).
-- Non vérifié : les IDE autres qu'IntelliJ IDEA, et macOS ou Windows.
+- Checked: compilation against IntelliJ IDEA 2025.3; 16 unit tests, including the reading of **real outputs** of `ahub` 0.1.0 (`src/test/resources/fixtures`) and the completeness of the translations.
+- Checked: JetBrains' plugin verifier (`verifyPlugin`) reports it compatible with IntelliJ IDEA 2025.3 (IU-253), with no use of deprecated, experimental or internal API.
+- Not checked: the interface itself. The plugin has never been run inside an IDE: the tool window, the dialogs and the settings have been neither seen nor tested, in any language. That is the first thing to check (`./gradlew runIde`).
+- Not checked: IDEs other than IntelliJ IDEA, and macOS or Windows.
 
-## Développement
+## Development
 
-Il faut un JDK 21 ; s'il manque, Gradle le télécharge.
+A JDK 21 is needed; if it is missing, Gradle downloads it.
 
 ```bash
 ./gradlew buildPlugin
@@ -68,12 +75,12 @@ Il faut un JDK 21 ; s'il manque, Gradle le télécharge.
 ./gradlew runIde
 ```
 
-`./gradlew verifyPlugin` vérifie contre l'IDE de compilation. Avec `-PverifyRecommended`, contre toutes les versions recommandées par JetBrains : des dizaines de gigaoctets de téléchargement, à réserver à la CI.
+`./gradlew verifyPlugin` checks against the build IDE. With `-PverifyRecommended`, against every version recommended by JetBrains: tens of gigabytes to download, best kept for CI.
 
-Le premier lancement télécharge la plateforme IntelliJ (plusieurs gigaoctets dans le cache de Gradle).
+The first run downloads the IntelliJ platform (several gigabytes in Gradle's cache).
 
-Mettre à jour les sorties de référence après un changement du contrat de la CLI : relancez `ahub … --json` et remplacez les fichiers de `src/test/resources/fixtures`.
+To update the reference outputs after a change of the CLI contract: run `ahub … --json` again and replace the files in `src/test/resources/fixtures`.
 
-## Licence
+## License
 
 Apache-2.0.

@@ -28,11 +28,11 @@ dependencies {
 kotlin {
     jvmToolchain(21)
     compilerOptions {
-        // Niveau de langage de la bibliothèque Kotlin fournie par la plateforme 2025.3.
+        // Language level of the Kotlin library provided by the 2025.3 platform.
         apiVersion.set(KotlinVersion.KOTLIN_2_2)
         languageVersion.set(KotlinVersion.KOTLIN_2_2)
-        // Pas de méthodes-ponts pour les interfaces Kotlin de la plateforme : sinon le plugin
-        // « redéfinit » malgré lui des méthodes dépréciées ou expérimentales de ToolWindowFactory.
+        // No bridge methods for the platform's Kotlin interfaces: otherwise the plugin would
+        // unintentionally "override" deprecated or experimental methods of ToolWindowFactory.
         freeCompilerArgs.add("-jvm-default=no-compatibility")
     }
 }
@@ -50,8 +50,8 @@ intellijPlatform {
     }
     pluginVerification {
         ides {
-            // Par défaut, l'IDE de compilation, déjà téléchargé. Avec -PverifyRecommended : toutes les
-            // versions recommandées par JetBrains (des dizaines de gigaoctets, à réserver à la CI).
+            // By default, the build IDE, already downloaded. With -PverifyRecommended: every version
+            // recommended by JetBrains (tens of gigabytes, best kept for CI).
             if (providers.gradleProperty("verifyRecommended").isPresent) recommended() else current()
         }
     }

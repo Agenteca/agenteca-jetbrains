@@ -1,12 +1,16 @@
-# Journal des modifications
+# Changelog
 
-## [Non publié]
+This project follows [Semantic Versioning](https://semver.org/) and the
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
+
+## [Unreleased]
 
 ## [0.1.0] - 2026-11-14
 
-### Ajouté
+### Added
 
-- Fenêtre d’outils Agenteca : Installés, Mises à jour, Catalogue.
-- Installation, mise à jour et retrait avec plan affiché avant accord.
-- Lecture du contenu d’un paquet.
-- Réglages : chemin de `ahub`, outils visés.
+- Agenteca tool window: Installed, Updates, Catalog.
+- Installation, update and removal, with the plan shown before agreement.
+- Reading the content of a package.
+- Settings: path of `ahub`, target tools.
+- Interface in English, French, Spanish, Chinese and Hindi, following the language of the IDE.

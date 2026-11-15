@@ -1,5 +1,5 @@
 plugins {
-    // Télécharge le JDK demandé par `jvmToolchain` quand la machine n'en a pas (cas d'un JRE seul).
+    // Downloads the JDK requested by `jvmToolchain` when the machine has none (only a JRE).
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
