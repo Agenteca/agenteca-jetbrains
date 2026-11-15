@@ -8,15 +8,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Les fichiers de src/test/resources/fixtures sont de vraies sorties de « ahub --json »
- * (CLI 0.1.0, contrat 1.0) : ces tests vérifient que le plugin lit bien ce contrat.
+ * The files of src/test/resources/fixtures are real outputs of "ahub --json"
+ * (CLI 0.1.0, contract 1.0): these tests check that the plugin reads that contract correctly.
  */
 class AhubContractTest {
     private fun fixture(name: String): String = javaClass.getResource("/fixtures/$name.json")!!.readText()
     private fun data(name: String) = AhubJson.dataOrThrow(AhubJson.parseEnvelope(fixture(name)))
 
     @Test
-    fun `lit l enveloppe et la version`() {
+    fun `reads the envelope and the version`() {
         val envelope = AhubJson.parseEnvelope(fixture("version"))
         assertTrue(envelope.ok)
         assertEquals("version", envelope.command)
@@ -25,24 +25,24 @@ class AhubContractTest {
     }
 
     @Test
-    fun `refuse une sortie illisible ou un contrat d une autre version majeure`() {
+    fun `refuses unreadable output or a contract of another major version`() {
         assertEquals("AHUB_OUTPUT", assertThrows(AhubException::class.java) { AhubJson.parseEnvelope("pas du json") }.code)
         assertEquals("AHUB_OUTPUT", assertThrows(AhubException::class.java) { AhubJson.parseEnvelope("[]") }.code)
         val future = fixture("version").replace("\"schemaVersion\": \"1.0\"", "\"schemaVersion\": \"2.0\"")
         assertEquals("AHUB_VERSION", assertThrows(AhubException::class.java) { AhubJson.parseEnvelope(future) }.code)
-        // Une version mineure plus récente reste lisible.
+        // A more recent minor version stays readable.
         assertTrue(AhubJson.parseEnvelope(fixture("version").replace("\"schemaVersion\": \"1.0\"", "\"schemaVersion\": \"1.7\"")).ok)
     }
 
     @Test
-    fun `transmet le code d erreur de ahub`() {
+    fun `passes on the ahub error code`() {
         val e = assertThrows(AhubException::class.java) { data("error-no-target") }
         assertEquals("NO_TARGET", e.code)
         assertTrue(e.message!!.contains("--tool"))
     }
 
     @Test
-    fun `liste les paquets installes, a mettre a jour et du catalogue`() {
+    fun `lists installed packages, packages to update and catalog packages`() {
         assertTrue(AhubJson.installed(data("list-empty")).isEmpty())
         val installed = AhubJson.installed(data("list"))
         assertEquals(listOf("demo-pack"), installed.map { it.name })
@@ -56,7 +56,7 @@ class AhubContractTest {
     }
 
     @Test
-    fun `lit un plan d installation complet`() {
+    fun `reads a complete installation plan`() {
         val plan = AhubJson.plan(data("plan-add"))
         assertTrue(plan.planHash.matches(Regex("[0-9a-f]{64}")))
         assertEquals(listOf("claude"), plan.targets)
@@ -78,7 +78,7 @@ class AhubContractTest {
     }
 
     @Test
-    fun `reconnait un plan bloque par le scan`() {
+    fun `recognises a plan blocked by the scan`() {
         val plan = AhubJson.plan(data("plan-blocked"))
         assertTrue(plan.scanBlocked)
         assertEquals(1, plan.critical)
@@ -87,21 +87,21 @@ class AhubContractTest {
     }
 
     @Test
-    fun `reconnait un fichier modifie a la main`() {
+    fun `recognises a file edited by hand`() {
         val plan = AhubJson.plan(data("plan-remove-conflict"))
         assertEquals(listOf(".claude/skills/hello/SKILL.md"), plan.conflicts)
         assertTrue(PlanText.full(plan).contains("! .claude/skills/hello/SKILL.md   ← edited by hand"))
     }
 
     @Test
-    fun `lit le resultat d une application`() {
+    fun `reads the result of an application`() {
         val done = AhubJson.plan(data("applied-add"))
         assertEquals(3, done.written)
         assertEquals(0, done.removed)
     }
 
     @Test
-    fun `presente le contenu d un paquet en texte brut`() {
+    fun `presents the content of a package as plain text`() {
         val text = AhubJson.packageText(data("info"))
         assertTrue(text.startsWith("demo-pack 1.0.0"))
         assertTrue(text.contains("Skills: hello"))

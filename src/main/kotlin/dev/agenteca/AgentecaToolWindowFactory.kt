@@ -42,7 +42,7 @@ import javax.swing.JList
 import javax.swing.JPanel
 import javax.swing.ListSelectionModel
 
-/** Lance ahub avec l'environnement d'un terminal, pour retrouver un binaire installé par npm. */
+/** Runs ahub with the environment of a terminal, to find a binary installed by npm. */
 private val ideRunner = ProcessRunner { command, workDir ->
     val line = GeneralCommandLine(command)
         .withWorkDirectory(workDir)
@@ -140,7 +140,7 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
         override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
     }
 
-    /** Travail hors du fil d'interface, résultat rendu sur le fil d'interface. */
+    /** Work off the UI thread, result delivered on the UI thread. */
     private fun <T> background(title: String, work: () -> T, done: (T) -> Unit) {
         ProgressManager.getInstance().run(object : Task.Backgroundable(project, Texts.t("progress.title", title), true) {
             override fun run(indicator: ProgressIndicator) {
@@ -169,14 +169,14 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
 
     private fun showPackage(row: PackageRow) {
         background(Texts.t("progress.readingPackage", row.name), { cli.packageText(row.ref) }) { text ->
-            // Texte brut en lecture seule : le contenu d'un paquet n'est pas de confiance.
+            // Read-only plain text: the content of a package is not trusted.
             val file = LightVirtualFile("${row.name} — contenu.txt", PlainTextFileType.INSTANCE, text)
             file.isWritable = false
             FileEditorManager.getInstance(project).openFile(file, true)
         }
     }
 
-    /** Plan → lecture → accord → application du plan exact. */
+    /** Plan → reading → agreement → application of the exact plan. */
     private fun change(kind: ChangeKind, packages: List<String>, title: String, tools: List<String> = AgentecaSettings.getInstance().tools, overwrite: List<String> = emptyList()) {
         background("$title — calcul du plan", {
             try {
@@ -205,7 +205,7 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
                     Texts.t("conflicts.message", plan.conflicts.size, plan.conflicts.joinToString("\n")),
                     "Agenteca", Texts.t("conflicts.overwrite"), Texts.t("conflicts.cancel"), Messages.getWarningIcon(),
                 )
-                // Le plan change avec cet accord : il est recalculé, puis soumis de nouveau.
+                // The plan changes with this agreement: it is computed again, then submitted again.
                 if (answer == Messages.YES) change(kind, packages, title, tools, plan.conflicts)
                 return@background
             }

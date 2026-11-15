@@ -6,8 +6,8 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
 /*
- * Lecture du contrat « ahub --json » (schéma : agenteca-cli/schemas/cli-output.v1.schema.json).
- * Ce fichier ne dépend pas de la plateforme IntelliJ : il se teste seul.
+ * Reading of the "ahub --json" contract (schema: agenteca-cli/schemas/cli-output.v1.schema.json).
+ * This file does not depend on the IntelliJ platform: it is tested on its own.
  */
 
 const val SUPPORTED_SCHEMA_MAJOR = "1"
@@ -52,7 +52,7 @@ private fun JsonArray.objects(): List<JsonObject> = filter(JsonElement::isJsonOb
 private fun JsonArray.strings(): List<String> = filter(JsonElement::isJsonPrimitive).map { it.asString }
 
 object AhubJson {
-    /** Analyse la sortie standard de « ahub … --json ». */
+    /** Parses the standard output of "ahub … --json". */
     fun parseEnvelope(stdout: String): Envelope {
         val root = try {
             JsonParser.parseString(stdout).takeIf { it.isJsonObject }?.asJsonObject
@@ -74,7 +74,7 @@ object AhubJson {
         )
     }
 
-    /** Données d'une enveloppe réussie, ou exception portant le code d'erreur de ahub. */
+    /** Data of a successful envelope, or an exception carrying ahub's error code. */
     fun dataOrThrow(envelope: Envelope): JsonObject {
         if (!envelope.ok || envelope.data == null) throw AhubException(envelope.errorCode ?: "INTERNAL", envelope.errorMessage ?: Texts.t("error.unknown"))
         return envelope.data
@@ -182,7 +182,7 @@ object AhubJson {
 object PlanText {
     private val sign = mapOf("create" to "+", "update" to "~", "conflict" to "!", "remove" to "-")
 
-    /** Plan en texte brut, montré avant toute écriture. */
+    /** Plan as plain text, shown before anything is written. */
     fun full(plan: Plan): String {
         val lines = mutableListOf(Texts.t("plan.scope", if (plan.scope == "user") Texts.t("scope.user") else Texts.t("scope.project"), plan.targets.joinToString(", ")))
         if (plan.packages.isNotEmpty() || plan.removedPackages.isNotEmpty()) {

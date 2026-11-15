@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-/** Vérifie les lignes de commande construites, avec un lanceur factice qui rend de vraies sorties de ahub. */
+/** Checks the command lines built, with a fake launcher that returns real ahub outputs. */
 class AhubCliTest {
     private val calls = mutableListOf<List<String>>()
     private fun fixture(name: String): String = javaClass.getResource("/fixtures/$name.json")!!.readText()
@@ -19,7 +19,7 @@ class AhubCliTest {
     }
 
     @Test
-    fun `demande un plan sans rien ecrire puis applique ce plan exact`() {
+    fun `asks for a plan without writing anything then applies that exact plan`() {
         val cli = cli("plan-add", "applied-add")
         val plan = cli.plan(ChangeKind.ADD, listOf("./pkg"), listOf("claude", "cursor"))
         assertEquals(listOf("/opt/ahub", "add", "./pkg", "--dry-run", "--tool", "claude,cursor", "--json"), calls[0])
@@ -31,7 +31,7 @@ class AhubCliTest {
     }
 
     @Test
-    fun `n expose aucun moyen de contourner le scan`() {
+    fun `exposes no way to override the scan`() {
         val cli = cli("plan-blocked")
         cli.plan(ChangeKind.ADD, listOf("./bad"))
         assertEquals(listOf("/opt/ahub", "add", "./bad", "--dry-run", "--json"), calls.single())
@@ -39,7 +39,7 @@ class AhubCliTest {
     }
 
     @Test
-    fun `construit les commandes de lecture`() {
+    fun `builds the read commands`() {
         val cli = cli("version", "list", "outdated", "search", "info")
         assertEquals("0.1.0", cli.version())
         cli.installed(); cli.outdated(); cli.catalog("relecture de code"); cli.packageText("demo-pack@tests")
@@ -49,7 +49,7 @@ class AhubCliTest {
     }
 
     @Test
-    fun `remonte l erreur de ahub avec son code`() {
+    fun `passes on the ahub error with its code`() {
         val e = assertThrows(AhubException::class.java) { cli("error-no-target").plan(ChangeKind.ADD, listOf("./pkg")) }
         assertEquals("NO_TARGET", e.code)
     }

@@ -26,7 +26,7 @@ class AgentecaSettings : PersistentStateComponent<AgentecaSettings.State> {
 
     val ahubPath: String get() = state.ahubPath.ifBlank { "ahub" }
 
-    /** Outils visés à l'installation ; vide : ceux du manifeste ou ceux détectés. */
+    /** Target tools at installation; empty: those of the manifest or those detected. */
     val tools: List<String> get() = state.tools.split(',').map(String::trim).filter { it in SUPPORTED_TOOLS }
 
     companion object {

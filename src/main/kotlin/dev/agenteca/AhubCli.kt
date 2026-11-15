@@ -2,7 +2,7 @@ package dev.agenteca
 
 import com.google.gson.JsonObject
 
-/** Lance un processus et rend sa sortie standard. Abstrait pour être testé sans IDE. */
+/** Runs a process and returns its standard output. Abstract so that it can be tested without an IDE. */
 fun interface ProcessRunner {
     fun run(command: List<String>, workDir: String): String
 }
@@ -10,8 +10,8 @@ fun interface ProcessRunner {
 enum class ChangeKind(val command: String) { ADD("add"), UPDATE("update"), REMOVE("remove") }
 
 /**
- * Passerelle vers la CLI ahub. Aucune logique d'installation ici : le plugin
- * demande un plan, le montre, puis fait appliquer ce plan exact.
+ * Gateway to the ahub CLI. No installation logic here: the plugin
+ * asks for a plan, shows it, then has that exact plan applied.
  */
 class AhubCli(private val ahubPath: () -> String, private val workDir: String, private val runner: ProcessRunner) {
 
@@ -32,11 +32,11 @@ class AhubCli(private val ahubPath: () -> String, private val workDir: String, p
     private fun changeArgs(tools: List<String>, overwrite: List<String>): List<String> =
         (if (tools.isEmpty()) emptyList() else listOf("--tool", tools.joinToString(","))) + overwrite.flatMap { listOf("--overwrite", it) }
 
-    /** Calcule le plan. Rien n'est écrit. */
+    /** Computes the plan. Nothing is written. */
     fun plan(kind: ChangeKind, packages: List<String>, tools: List<String> = emptyList(), overwrite: List<String> = emptyList()): Plan =
         AhubJson.plan(data(listOf(kind.command) + packages + "--dry-run" + changeArgs(tools, overwrite)))
 
-    /** Applique le plan exact que l'utilisateur vient d'approuver ; refusé si le contenu a changé depuis. */
+    /** Applies the exact plan that the user has just approved; refused if the content changed since. */
     fun apply(kind: ChangeKind, packages: List<String>, planHash: String, tools: List<String> = emptyList(), overwrite: List<String> = emptyList()): Plan =
         AhubJson.plan(data(listOf(kind.command) + packages + listOf("--yes", "--expect-plan", planHash) + changeArgs(tools, overwrite)))
 }
