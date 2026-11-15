@@ -41,11 +41,16 @@ class AgentecaConfigurable : Configurable {
 
     override fun getDisplayName(): String = "Agenteca"
 
-    override fun createComponent(): JComponent = FormBuilder.createFormBuilder()
-        .addLabeledComponent("Commande ahub :", pathField)
-        .addTooltip("Chemin de la commande ahub. Par défaut, elle est cherchée dans le PATH (npm install -g @agenteca/cli).")
-        .addLabeledComponent("Outils visés :", toolsField)
-        .addTooltip("Séparés par des virgules : claude, codex, copilot, cursor. Vide : ceux du manifeste, sinon ceux détectés.")
+    override fun createComponent(): JComponent {
+        Texts.locale = com.intellij.DynamicBundle.getLocale()
+        return form()
+    }
+
+    private fun form(): JComponent = FormBuilder.createFormBuilder()
+        .addLabeledComponent(Texts.t("settings.command.label"), pathField)
+        .addTooltip(Texts.t("settings.command.tooltip"))
+        .addLabeledComponent(Texts.t("settings.tools.label"), toolsField)
+        .addTooltip(Texts.t("settings.tools.tooltip"))
         .addComponentFillVertically(javax.swing.JPanel(), 0)
         .panel
 

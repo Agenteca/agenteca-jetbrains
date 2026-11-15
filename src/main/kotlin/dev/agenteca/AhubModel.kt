@@ -58,10 +58,10 @@ object AhubJson {
             JsonParser.parseString(stdout).takeIf { it.isJsonObject }?.asJsonObject
         } catch (e: Exception) {
             null
-        } ?: throw AhubException("AHUB_OUTPUT", "Sortie de ahub illisible.")
-        val schema = root.str("schemaVersion") ?: throw AhubException("AHUB_OUTPUT", "Sortie de ahub inattendue : enveloppe absente.")
+        } ?: throw AhubException("AHUB_OUTPUT", Texts.t("error.output.unreadable"))
+        val schema = root.str("schemaVersion") ?: throw AhubException("AHUB_OUTPUT", Texts.t("error.output.noEnvelope"))
         if (schema.substringBefore('.') != SUPPORTED_SCHEMA_MAJOR) {
-            throw AhubException("AHUB_VERSION", "Version de contrat incompatible : ahub parle $schema, ce plugin $SUPPORTED_SCHEMA_MAJOR.x. Mettez à jour ahub ou le plugin.")
+            throw AhubException("AHUB_VERSION", Texts.t("error.version", schema, SUPPORTED_SCHEMA_MAJOR))
         }
         val error = root.obj("error")
         return Envelope(
@@ -76,7 +76,7 @@ object AhubJson {
 
     /** Données d'une enveloppe réussie, ou exception portant le code d'erreur de ahub. */
     fun dataOrThrow(envelope: Envelope): JsonObject {
-        if (!envelope.ok || envelope.data == null) throw AhubException(envelope.errorCode ?: "INTERNAL", envelope.errorMessage ?: "Erreur inconnue.")
+        if (!envelope.ok || envelope.data == null) throw AhubException(envelope.errorCode ?: "INTERNAL", envelope.errorMessage ?: Texts.t("error.unknown"))
         return envelope.data
     }
 
@@ -97,7 +97,7 @@ object AhubJson {
             ref = p.str("identity") ?: "",
             name = p.str("name") ?: "",
             detail = "${p.str("current")} → ${p.str("wanted")}",
-            tooltip = "Dernière version : ${p.str("latest")}",
+            tooltip = Texts.t("row.latest", p.str("latest")),
         )
     }
 
@@ -107,7 +107,7 @@ object AhubJson {
             ref = "$name@${r.str("registry")}",
             name = name,
             detail = listOfNotNull(r.str("version"), r.arr("tools").strings().joinToString(", ").ifEmpty { null }).joinToString(" · "),
-            tooltip = r.str("description") ?: "Pas de description.",
+            tooltip = r.str("description") ?: Texts.t("row.noDescription"),
         )
     }
 
@@ -152,28 +152,28 @@ object AhubJson {
         val lines = mutableListOf<String>()
         lines += "${data.str("name")} ${data.str("version") ?: ""}".trim()
         data.str("description")?.let { lines += it }
-        lines += "Source : ${data.str("dep")}"
-        data.str("license")?.let { lines += "Licence : $it" }
+        lines += Texts.t("package.source", data.str("dep"))
+        data.str("license")?.let { lines += Texts.t("package.license", it) }
         val contents = data.obj("contents") ?: JsonObject()
         lines += ""
-        lines += "CE QUE CE PAQUET INSTALLE"
-        for ((key, label) in listOf("skills" to "Skills", "agents" to "Agents", "commands" to "Commandes", "instructions" to "Instructions", "hooks" to "Hooks (commandes lancées automatiquement)")) {
+        lines += Texts.t("package.installs")
+        for ((key, label) in listOf("skills" to Texts.t("label.skills"), "agents" to Texts.t("label.agents"), "commands" to Texts.t("label.commands"), "instructions" to Texts.t("label.instructions"), "hooks" to Texts.t("label.hooks"))) {
             val items = contents.arr(key).strings()
-            if (items.isNotEmpty()) lines += "  $label : ${items.joinToString(", ")}"
+            if (items.isNotEmpty()) lines += "  " + Texts.t("labelled", label, items.joinToString(", "))
         }
         for (m in data.arr("mcpServers").objects()) {
             val command = m.str("command")?.let { c -> (listOf(c) + m.arr("args").strings()).joinToString(" ") } ?: m.str("url") ?: ""
-            lines += "  Serveur MCP ${m.str("name")} : $command"
+            lines += "  " + Texts.t("package.mcp", m.str("name"), command)
         }
         val scan = data.obj("scan") ?: JsonObject()
         lines += ""
         val findings = scan.arr("findings").objects()
-        lines += if (findings.isEmpty()) "CONTRÔLE DE SÉCURITÉ : rien à signaler" else if (scan.bool("blocked")) "CONTRÔLE DE SÉCURITÉ : PROBLÈME CRITIQUE — installation refusée par défaut" else "CONTRÔLE DE SÉCURITÉ : ${findings.size} point(s) à vérifier"
+        lines += if (findings.isEmpty()) Texts.t("scan.ok") else if (scan.bool("blocked")) Texts.t("scan.blocked") else Texts.t("scan.toCheck", findings.size)
         for (f in findings) lines += "  [${f.str("severity")}] ${f.str("ruleId")} ${f.str("path")}:${f.int("line")} — ${f.str("message")}"
         for (f in data.arr("files").objects()) {
             lines += ""
-            lines += "──────── ${f.str("path")} (${f.int("size")} octets)"
-            lines += f.str("text") ?: "(fichier binaire, non affiché)"
+            lines += Texts.t("file.header", f.str("path"), f.int("size"))
+            lines += f.str("text") ?: Texts.t("file.binary")
         }
         return lines.joinToString("\n")
     }
@@ -184,27 +184,27 @@ object PlanText {
 
     /** Plan en texte brut, montré avant toute écriture. */
     fun full(plan: Plan): String {
-        val lines = mutableListOf("Portée : ${if (plan.scope == "user") "utilisateur" else "projet"} — outils : ${plan.targets.joinToString(", ")}")
+        val lines = mutableListOf(Texts.t("plan.scope", if (plan.scope == "user") Texts.t("scope.user") else Texts.t("scope.project"), plan.targets.joinToString(", ")))
         if (plan.packages.isNotEmpty() || plan.removedPackages.isNotEmpty()) {
-            lines += listOf("", "PAQUETS") + plan.packages.map { "  $it" } + plan.removedPackages.map { "  - $it" }
+            lines += listOf("", Texts.t("plan.packages")) + plan.packages.map { "  $it" } + plan.removedPackages.map { "  - $it" }
         }
         if (plan.files.isNotEmpty()) {
-            lines += listOf("", "FICHIERS ÉCRITS (${plan.files.size})")
-            lines += plan.files.map { "  ${sign[it.action] ?: "?"} ${it.path}${if (it.action == "conflict") "   ← modifié à la main ou non géré" else ""}" }
+            lines += listOf("", Texts.t("plan.files", plan.files.size))
+            lines += plan.files.map { "  ${sign[it.action] ?: "?"} ${it.path}${if (it.action == "conflict") "   " + Texts.t("plan.conflictUnmanaged") else ""}" }
         }
         if (plan.removals.isNotEmpty()) {
-            lines += listOf("", "FICHIERS RETIRÉS (${plan.removals.size})")
-            lines += plan.removals.map { "  ${if (it.action == "conflict") "!" else "-"} ${it.path}${if (it.action == "conflict") "   ← modifié à la main" else ""}" }
+            lines += listOf("", Texts.t("plan.removals", plan.removals.size))
+            lines += plan.removals.map { "  ${if (it.action == "conflict") "!" else "-"} ${it.path}${if (it.action == "conflict") "   " + Texts.t("plan.conflictEdited") else ""}" }
         }
         if (plan.configs.isNotEmpty()) {
-            lines += listOf("", "FICHIERS DE CONFIGURATION MODIFIÉS (seules ces entrées changent)")
-            lines += plan.configs.map { "  ${it.path} : ${it.changes.joinToString(", ")}" }
+            lines += listOf("", Texts.t("plan.configs"))
+            lines += plan.configs.map { "  ${it.path}: ${it.changes.joinToString(", ")}" }
         }
         if (plan.executables.isNotEmpty()) {
-            lines += listOf("", "ÉLÉMENTS EXÉCUTABLES — des commandes seront lancées sur cette machine")
-            lines += plan.executables.map { "  ${if (it.kind == "hook") "hook" else "serveur MCP"} ${it.name} [${it.target}, ${it.detail}] : ${it.command}" }
+            lines += listOf("", Texts.t("plan.executables"))
+            lines += plan.executables.map { "  ${if (it.kind == "hook") "hook" else Texts.t("label.mcpServer")} ${it.name} [${it.target}, ${it.detail}]: ${it.command}" }
         }
-        lines += listOf("", "SCAN DE SÉCURITÉ : ${plan.critical} critique(s), ${plan.warning} avertissement(s)")
+        lines += listOf("", Texts.t("plan.scan", plan.critical, plan.warning))
         lines += plan.findings.map { "  [${it.severity}] ${it.ruleId} ${it.path}:${it.line} — ${it.message}" }
         return lines.joinToString("\n")
     }

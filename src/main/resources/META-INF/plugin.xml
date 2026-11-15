@@ -3,10 +3,11 @@
     <name>Agenteca</name>
     <vendor url="https://github.com/agenteca">Agenteca</vendor>
     <description><![CDATA[
-        Parcourez un catalogue d'agents IA, lisez ce qu'un paquet contient, installez-le et tenez-le à jour
-        pour Claude Code, Codex, GitHub Copilot et Cursor.<br/><br/>
-        Le plugin est une coque fine au-dessus de la commande <code>ahub</code> : rien n'est écrit sans que
-        le plan (fichiers, hooks, serveurs MCP, scan de sécurité) vous ait été montré.
+        Browse a catalog of AI agents, read what a package contains, install it and keep it up to date
+        for Claude Code, Codex, GitHub Copilot and Cursor.<br/><br/>
+        The plugin is a thin shell over the <code>ahub</code> command: nothing is written before the plan
+        (files, hooks, MCP servers, security scan) has been shown to you.<br/><br/>
+        Available in English, French, Spanish, Chinese and Hindi.
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>

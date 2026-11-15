@@ -1,5 +1,6 @@
 package dev.agenteca
 
+import com.intellij.DynamicBundle
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.icons.AllIcons
@@ -46,25 +47,27 @@ private val ideRunner = ProcessRunner { command, workDir ->
     val line = GeneralCommandLine(command)
         .withWorkDirectory(workDir)
         .withCharset(Charsets.UTF_8)
+        .withEnvironment("AHUB_LANG", Texts.ahubLanguage)
         .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
     val output = try {
         CapturingProcessHandler(line).runProcess(120_000)
     } catch (e: Exception) {
-        throw AhubException("AHUB_UNAVAILABLE", "Commande « ${command.first()} » introuvable. Installez la CLI (npm install -g @agenteca/cli) ou indiquez son chemin dans Réglages > Outils > Agenteca.")
+        throw AhubException("AHUB_UNAVAILABLE", Texts.t("error.notFound", command.first()))
     }
-    if (output.isTimeout) throw AhubException("AHUB_TIMEOUT", "ahub n'a pas répondu à temps.")
+    if (output.isTimeout) throw AhubException("AHUB_TIMEOUT", Texts.t("error.timeout"))
     output.stdout
 }
 
 class AgentecaToolWindowFactory : ToolWindowFactory, DumbAware {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
+        Texts.locale = DynamicBundle.getLocale()
         val base = project.basePath ?: return
         val cli = AhubCli({ AgentecaSettings.getInstance().ahubPath }, base, ideRunner)
         val ui = AgentecaPanels(project, cli)
         val factory = ContentFactory.getInstance()
-        toolWindow.contentManager.addContent(factory.createContent(ui.installed.component, "Installés", false))
-        toolWindow.contentManager.addContent(factory.createContent(ui.updates.component, "Mises à jour", false))
-        toolWindow.contentManager.addContent(factory.createContent(ui.catalog.component, "Catalogue", false))
+        toolWindow.contentManager.addContent(factory.createContent(ui.installed.component, Texts.t("tab.installed"), false))
+        toolWindow.contentManager.addContent(factory.createContent(ui.updates.component, Texts.t("tab.updates"), false))
+        toolWindow.contentManager.addContent(factory.createContent(ui.catalog.component, Texts.t("tab.catalog"), false))
         ui.refreshAll()
     }
 }
@@ -97,35 +100,35 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
     private var catalogQuery = ""
 
     val installed: PackageList = PackageList(
-        "Aucun paquet installé dans ce projet", "AgentecaInstalled",
+        Texts.t("empty.installed"), "AgentecaInstalled",
         listOf(
-            action("Installer un paquet…", AllIcons.General.Add) { askAndInstall() },
-            action("Voir le contenu", AllIcons.Actions.Preview, { installed.selected != null }) { installed.selected?.let(::showPackage) },
-            action("Retirer", AllIcons.General.Remove, { installed.selected != null }) { installed.selected?.let { change(ChangeKind.REMOVE, listOf(it.ref), "Retirer ${it.name}") } },
-            action("Actualiser", AllIcons.Actions.Refresh) { refreshAll() },
+            action(Texts.t("action.installPackage"), AllIcons.General.Add) { askAndInstall() },
+            action(Texts.t("action.show"), AllIcons.Actions.Preview, { installed.selected != null }) { installed.selected?.let(::showPackage) },
+            action(Texts.t("action.remove"), AllIcons.General.Remove, { installed.selected != null }) { installed.selected?.let { change(ChangeKind.REMOVE, listOf(it.ref), Texts.t("title.remove", it.name)) } },
+            action(Texts.t("action.refresh"), AllIcons.Actions.Refresh) { refreshAll() },
         ),
     )
     val updates: PackageList = PackageList(
-        "Tous les paquets sont à jour", "AgentecaUpdates",
+        Texts.t("empty.updates"), "AgentecaUpdates",
         listOf(
-            action("Mettre à jour", AllIcons.Actions.Download, { updates.selected != null }) { updates.selected?.let { change(ChangeKind.UPDATE, listOf(it.ref), "Mettre à jour ${it.name}") } },
-            action("Tout mettre à jour", AllIcons.Actions.Upload, { !updates.model.isEmpty }) { change(ChangeKind.UPDATE, emptyList(), "Mettre à jour tous les paquets") },
-            action("Actualiser", AllIcons.Actions.Refresh) { refreshAll() },
+            action(Texts.t("action.update"), AllIcons.Actions.Download, { updates.selected != null }) { updates.selected?.let { change(ChangeKind.UPDATE, listOf(it.ref), Texts.t("title.update", it.name)) } },
+            action(Texts.t("action.updateAll"), AllIcons.Actions.Upload, { !updates.model.isEmpty }) { change(ChangeKind.UPDATE, emptyList(), Texts.t("title.updateAll")) },
+            action(Texts.t("action.refresh"), AllIcons.Actions.Refresh) { refreshAll() },
         ),
     )
     val catalog: PackageList = PackageList(
-        "Catalogue vide, ou aucun registre configuré (ahub registry add <url>)", "AgentecaCatalog",
+        Texts.t("empty.catalog"), "AgentecaCatalog",
         listOf(
-            action("Chercher…", AllIcons.Actions.Find) {
-                val q = Messages.showInputDialog(project, "Mots à chercher (vide : tout le catalogue)", "Chercher dans le catalogue", null, catalogQuery, null)
+            action(Texts.t("action.search"), AllIcons.Actions.Find) {
+                val q = Messages.showInputDialog(project, Texts.t("search.prompt"), Texts.t("search.title"), null, catalogQuery, null)
                 if (q != null) {
                     catalogQuery = q
                     refreshAll()
                 }
             },
-            action("Voir le contenu", AllIcons.Actions.Preview, { catalog.selected != null }) { catalog.selected?.let(::showPackage) },
-            action("Installer", AllIcons.Actions.Install, { catalog.selected != null }) { catalog.selected?.let { change(ChangeKind.ADD, listOf(it.ref), "Installer ${it.name}") } },
-            action("Actualiser", AllIcons.Actions.Refresh) { refreshAll() },
+            action(Texts.t("action.show"), AllIcons.Actions.Preview, { catalog.selected != null }) { catalog.selected?.let(::showPackage) },
+            action(Texts.t("action.install"), AllIcons.Actions.Install, { catalog.selected != null }) { catalog.selected?.let { change(ChangeKind.ADD, listOf(it.ref), Texts.t("title.install", it.name)) } },
+            action(Texts.t("action.refresh"), AllIcons.Actions.Refresh) { refreshAll() },
         ),
     )
 
@@ -139,7 +142,7 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
 
     /** Travail hors du fil d'interface, résultat rendu sur le fil d'interface. */
     private fun <T> background(title: String, work: () -> T, done: (T) -> Unit) {
-        ProgressManager.getInstance().run(object : Task.Backgroundable(project, "Agenteca : $title", true) {
+        ProgressManager.getInstance().run(object : Task.Backgroundable(project, Texts.t("progress.title", title), true) {
             override fun run(indicator: ProgressIndicator) {
                 val outcome = runCatching(work)
                 ApplicationManager.getApplication().invokeLater {
@@ -150,7 +153,7 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
     }
 
     fun refreshAll() {
-        background("lecture des paquets", { Triple(runCatching { cli.installed() }, runCatching { cli.outdated() }, runCatching { cli.catalog(catalogQuery) }) }) { (i, u, c) ->
+        background(Texts.t("progress.reading"), { Triple(runCatching { cli.installed() }, runCatching { cli.outdated() }, runCatching { cli.catalog(catalogQuery) }) }) { (i, u, c) ->
             installed.model.replaceAll(i.getOrDefault(emptyList()))
             updates.model.replaceAll(u.getOrDefault(emptyList()))
             catalog.model.replaceAll(c.getOrDefault(emptyList()))
@@ -160,12 +163,12 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
     }
 
     private fun askAndInstall() {
-        val ref = Messages.showInputDialog(project, "propriétaire/dépôt, propriétaire/dépôt@tag, URL git, chemin local, ou nom@registre", "Installer un paquet", null)?.trim()
+        val ref = Messages.showInputDialog(project, Texts.t("install.prompt"), Texts.t("install.title"), null)?.trim()
         if (!ref.isNullOrEmpty()) change(ChangeKind.ADD, listOf(ref), "Installer $ref")
     }
 
     private fun showPackage(row: PackageRow) {
-        background("lecture de ${row.name}", { cli.packageText(row.ref) }) { text ->
+        background(Texts.t("progress.readingPackage", row.name), { cli.packageText(row.ref) }) { text ->
             // Texte brut en lecture seule : le contenu d'un paquet n'est pas de confiance.
             val file = LightVirtualFile("${row.name} — contenu.txt", PlainTextFileType.INSTANCE, text)
             file.isWritable = false
@@ -189,27 +192,27 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
                 return@background
             }
             if (!plan.hasChanges) {
-                Messages.showInfoMessage(project, "Tout est à jour, rien à faire.", "Agenteca")
+                Messages.showInfoMessage(project, Texts.t("upToDate"), "Agenteca")
                 return@background
             }
             if (plan.scanBlocked) {
-                PlanDialog(project, "$title — refusé", "Le scan de sécurité a relevé ${plan.critical} problème(s) critique(s) : l'installation est refusée.", PlanText.full(plan), null).show()
+                PlanDialog(project, Texts.t("plan.refused.title", title), Texts.t("plan.refused.message", plan.critical), PlanText.full(plan), null).show()
                 return@background
             }
             if (plan.conflicts.isNotEmpty() && overwrite.isEmpty()) {
                 val answer = Messages.showYesNoDialog(
                     project,
-                    "${plan.conflicts.size} fichier(s) modifié(s) à la main seraient écrasés ou supprimés :\n\n${plan.conflicts.joinToString("\n")}",
-                    "Agenteca", "Écraser ces fichiers", "Annuler", Messages.getWarningIcon(),
+                    Texts.t("conflicts.message", plan.conflicts.size, plan.conflicts.joinToString("\n")),
+                    "Agenteca", Texts.t("conflicts.overwrite"), Texts.t("conflicts.cancel"), Messages.getWarningIcon(),
                 )
                 // Le plan change avec cet accord : il est recalculé, puis soumis de nouveau.
                 if (answer == Messages.YES) change(kind, packages, title, tools, plan.conflicts)
                 return@background
             }
-            if (!PlanDialog(project, title, "Voici tout ce qui sera fait. Rien n'est encore écrit.", PlanText.full(plan), "Appliquer").showAndGet()) return@background
+            if (!PlanDialog(project, title, Texts.t("plan.intro"), PlanText.full(plan), Texts.t("plan.apply")).showAndGet()) return@background
             background(title, { cli.apply(kind, packages, plan.planHash, tools, overwrite) }) { done ->
                 refreshAll()
-                Messages.showInfoMessage(project, "${done.written} fichier(s) écrit(s), ${done.removed} retiré(s).", "Agenteca")
+                Messages.showInfoMessage(project, Texts.t("done.message", done.written, done.removed), "Agenteca")
             }
         }
     }
@@ -242,7 +245,7 @@ private class ToolsDialog(project: Project) : DialogWrapper(project) {
     private val boxes = listOf("claude" to "Claude Code", "codex" to "Codex", "copilot" to "GitHub Copilot", "cursor" to "Cursor").map { (id, label) -> id to JBCheckBox(label) }
 
     init {
-        title = "Pour quels outils installer ?"
+        title = Texts.t("tools.title")
         init()
     }
 
@@ -250,7 +253,7 @@ private class ToolsDialog(project: Project) : DialogWrapper(project) {
 
     override fun createCenterPanel(): JComponent = JPanel().apply {
         layout = BoxLayout(this, BoxLayout.Y_AXIS)
-        add(com.intellij.ui.components.JBLabel("Aucun outil détecté dans ce projet."))
+        add(com.intellij.ui.components.JBLabel(Texts.t("tools.none")))
         boxes.forEach { add(it.second) }
     }
 }

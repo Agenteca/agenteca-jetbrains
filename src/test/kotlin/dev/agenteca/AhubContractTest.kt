@@ -71,10 +71,10 @@ class AhubContractTest {
         val text = PlanText.full(plan)
         assertTrue(text.contains("+ demo-pack 1.0.0"))
         assertTrue(text.contains("+ .claude/skills/hello/SKILL.md"))
-        assertTrue(text.contains(".mcp.json : + mcpServers.tracker"))
-        assertTrue(text.contains("hook notify [claude, Stop] : echo fin"))
-        assertTrue(text.contains("serveur MCP tracker [claude, stdio] : npx -y @example/tracker"))
-        assertTrue(text.contains("SCAN DE SÉCURITÉ : 0 critique(s), 0 avertissement(s)"))
+        assertTrue(text.contains(".mcp.json: + mcpServers.tracker"))
+        assertTrue(text.contains("hook notify [claude, Stop]: echo fin"))
+        assertTrue(text.contains("MCP server tracker [claude, stdio]: npx -y @example/tracker"))
+        assertTrue(text.contains("SECURITY SCAN: 0 critical, 0 warning(s)"))
     }
 
     @Test
@@ -90,7 +90,7 @@ class AhubContractTest {
     fun `reconnait un fichier modifie a la main`() {
         val plan = AhubJson.plan(data("plan-remove-conflict"))
         assertEquals(listOf(".claude/skills/hello/SKILL.md"), plan.conflicts)
-        assertTrue(PlanText.full(plan).contains("! .claude/skills/hello/SKILL.md   ← modifié à la main"))
+        assertTrue(PlanText.full(plan).contains("! .claude/skills/hello/SKILL.md   ← edited by hand"))
     }
 
     @Test
@@ -104,10 +104,10 @@ class AhubContractTest {
     fun `presente le contenu d un paquet en texte brut`() {
         val text = AhubJson.packageText(data("info"))
         assertTrue(text.startsWith("demo-pack 1.0.0"))
-        assertTrue(text.contains("Skills : hello"))
-        assertTrue(text.contains("Hooks (commandes lancées automatiquement) : notify"))
-        assertTrue(text.contains("Serveur MCP tracker : npx -y @example/tracker"))
-        assertTrue(text.contains("CONTRÔLE DE SÉCURITÉ : rien à signaler"))
+        assertTrue(text.contains("Skills: hello"))
+        assertTrue(text.contains("Hooks (commands run automatically): notify"))
+        assertTrue(text.contains("MCP server tracker: npx -y @example/tracker"))
+        assertTrue(text.contains("SECURITY CHECK: nothing to report"))
         assertTrue(text.contains("Bonjour."))
     }
 }
