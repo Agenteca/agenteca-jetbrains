@@ -2,7 +2,7 @@
 
 Browse a catalog of AI agents, read what a package contains, install it and keep it up to date — for Claude Code, Codex, GitHub Copilot and Cursor — from IntelliJ IDEA and the other JetBrains IDEs (2025.3 and later).
 
-> Status: 0.1.0, not published on the JetBrains Marketplace.
+> Status: 0.1.0, being submitted to the JetBrains Marketplace.
 
 ## Requirements
 
@@ -80,6 +80,32 @@ A JDK 21 is needed; if it is missing, Gradle downloads it.
 The first run downloads the IntelliJ platform (several gigabytes in Gradle's cache).
 
 To update the reference outputs after a change of the CLI contract: run `ahub … --json` again and replace the files in `src/test/resources/fixtures`.
+
+## Signing and releases
+
+The plugin ID is `io.github.agenteca`; it can never change once published.
+
+IDEs warn when a plugin is not signed by its author. The build signs the plugin when three environment variables are set: `CERTIFICATE_CHAIN`, `PRIVATE_KEY` and `PRIVATE_KEY_PASSWORD`. To create them, once, outside any repository:
+
+```bash
+mkdir -p ~/.agenteca-signing && cd ~/.agenteca-signing
+```
+
+```bash
+openssl genpkey -aes-256-cbc -algorithm RSA -out private_encrypted.pem -pkeyopt rsa_keygen_bits:4096
+```
+
+```bash
+openssl rsa -in private_encrypted.pem -out private.pem
+```
+
+```bash
+openssl req -key private.pem -new -x509 -days 3650 -subj "/CN=Agenteca" -out chain.crt
+```
+
+Keep this folder private and backed up: losing the key means signing later versions with a new one.
+
+Releases: pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`, which builds, verifies, signs (when the signing secrets are set) and attaches the `.zip` to the GitHub release. It also publishes to JetBrains Marketplace when the repository variable `PUBLISH_JETBRAINS` is `true` and the `PUBLISH_TOKEN` secret holds a Marketplace token. The very first version is uploaded by hand on plugins.jetbrains.com, as JetBrains requires.
 
 ## License
 

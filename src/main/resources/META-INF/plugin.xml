@@ -1,7 +1,8 @@
 <idea-plugin>
-    <id>dev.agenteca</id>
+    <!-- Permanent once published: io.github.agenteca is a namespace the project controls (github.com/Agenteca). -->
+    <id>io.github.agenteca</id>
     <name>Agenteca</name>
-    <vendor url="https://github.com/agenteca">Agenteca</vendor>
+    <vendor url="https://github.com/agenteca" email="agenteca@proton.me">Agenteca</vendor>
     <description><![CDATA[
         Browse a catalog of AI agents, read what a package contains, install it and keep it up to date
         for Claude Code, Codex, GitHub Copilot and Cursor.<br/><br/>
@@ -16,7 +17,7 @@
         <toolWindow id="Agenteca" anchor="right" icon="AllIcons.Nodes.PpLib"
                     factoryClass="dev.agenteca.AgentecaToolWindowFactory"/>
         <applicationService serviceImplementation="dev.agenteca.AgentecaSettings"/>
-        <applicationConfigurable parentId="tools" id="dev.agenteca.settings" displayName="Agenteca"
+        <applicationConfigurable parentId="tools" id="io.github.agenteca.settings" displayName="Agenteca"
                                  instance="dev.agenteca.AgentecaConfigurable"/>
     </extensions>
 </idea-plugin>

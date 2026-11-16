@@ -7,7 +7,7 @@ plugins {
     id("org.jetbrains.intellij.platform") version "2.20.1"
 }
 
-group = "dev.agenteca"
+group = "io.github.agenteca"
 version = "0.1.0"
 
 repositories {
@@ -43,6 +43,14 @@ intellijPlatform {
             sinceBuild = "253"
             untilBuild = provider { null }
         }
+    }
+    signing {
+        // Author signature, so that IDEs do not warn at installation. The certificate chain, the
+        // private key and its password come from the environment (GitHub secrets in the release
+        // workflow, a local shell for the first upload). Never commit them.
+        certificateChain = providers.environmentVariable("CERTIFICATE_CHAIN")
+        privateKey = providers.environmentVariable("PRIVATE_KEY")
+        password = providers.environmentVariable("PRIVATE_KEY_PASSWORD")
     }
     publishing {
         // Marketplace token, read from the environment by the release workflow. Never commit it.
