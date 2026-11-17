@@ -1,0 +1,324 @@
+package dev.agenteca
+
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import com.intellij.ide.BrowserUtil
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.wm.ToolWindow
+import com.intellij.ui.JBColor
+import com.intellij.ui.content.Content
+import com.intellij.ui.content.ContentFactory
+import com.intellij.ui.jcef.JBCefBrowser
+import com.intellij.ui.jcef.JBCefBrowserBase
+import com.intellij.ui.jcef.JBCefJSQuery
+import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.UIUtil
+import java.awt.Color
+import javax.swing.JComponent
+
+/*
+ * Web interface of the tool window: the same catalog, package panel and plan as the VS Code
+ * extension (resources/webview, copied by scripts/sync-webview.sh), shown by the IDE's own browser
+ * (JCEF). Pages only receive data and send requests; ahub is run here, never by the page.
+ */
+
+private fun hex(c: Color) = String.format("#%02x%02x%02x", c.red, c.green, c.blue)
+
+private fun resource(name: String): String =
+    checkNotNull(WebPage::class.java.getResourceAsStream("/webview/$name")) { "missing webview/$name" }.reader(Charsets.UTF_8).use { it.readText() }
+
+/** Colours and fonts of the IDE theme, under the names the shared style sheet expects. */
+private fun themeCss(): String {
+    val font = UIUtil.getLabelFont()
+    val editorFont = EditorColorsManager.getInstance().globalScheme.editorFontName
+    val vars = mapOf(
+        "--vscode-foreground" to hex(UIUtil.getLabelForeground()),
+        "--vscode-descriptionForeground" to hex(UIUtil.getContextHelpForeground()),
+        "--vscode-widget-border" to hex(JBColor.border()),
+        "--vscode-list-hoverBackground" to hex(JBUI.CurrentTheme.List.Hover.background(true)),
+        "--vscode-input-background" to hex(UIUtil.getTextFieldBackground()),
+        "--vscode-input-foreground" to hex(UIUtil.getTextFieldForeground()),
+        "--vscode-focusBorder" to hex(JBUI.CurrentTheme.Focus.focusColor()),
+        "--vscode-font-family" to "'${font.family}', system-ui, sans-serif",
+        "--vscode-font-size" to "${font.size}px",
+        "--vscode-editor-font-family" to "'$editorFont', monospace",
+    )
+    return ":root{${vars.entries.joinToString(";") { "${it.key}:${it.value}" }}}body{background:${hex(UIUtil.getPanelBackground())}}"
+}
+
+/** One JCEF page running the shared interface in [mode] ("sidebar" or "panel"). */
+class WebPage(parent: Disposable, mode: String, private val onMessage: (JsonObject) -> Unit) {
+    private val browser = JBCefBrowser()
+    private val query = JBCefJSQuery.create(browser as JBCefBrowserBase)
+
+    init {
+        Disposer.register(parent, browser)
+        Disposer.register(parent, query)
+        query.addHandler { request ->
+            val message = runCatching { JsonParser.parseString(request).asJsonObject }.getOrNull()
+            if (message != null) ApplicationManager.getApplication().invokeLater { onMessage(message) }
+            null
+        }
+        browser.loadHTML(html(mode))
+    }
+
+    val component: JComponent get() = browser.component
+
+    private fun html(mode: String): String {
+        val boot = JsonObject().apply {
+            addProperty("mode", mode)
+            add("strings", WebModel.strings())
+        }.toString().replace("<", "\\u003c")
+        // The page talks to the plugin through a JCEF query, under the name the shared script expects.
+        val bridge = "window.acquireVsCodeApi=function(){return{postMessage:function(m){var request=JSON.stringify(m);${query.inject("request")}}}};"
+        val script = resource("webview.js").replace("</script", "<\\/script")
+        val dark = if (JBColor.isBright()) "vscode-light" else "vscode-dark"
+        return """<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>${resource("webview.css")}</style><style>${themeCss()}</style></head>
+<body class="$dark mode-$mode"><div id="app"></div>
+<script>$bridge</script><script id="boot" type="application/json">$boot</script><script>$script</script></body></html>"""
+    }
+
+    /** Sends [message] to the page, which receives it as a window message. */
+    fun post(message: JsonObject) {
+        val cef = browser.cefBrowser
+        cef.executeJavaScript("window.postMessage($message, '*');", cef.url, 0)
+    }
+}
+
+/** Runs ahub off the UI thread, then hands the outcome back on the UI thread. */
+private fun <T> offUi(work: () -> T, done: (Result<T>) -> Unit) {
+    ApplicationManager.getApplication().executeOnPooledThread {
+        val outcome = runCatching(work)
+        ApplicationManager.getApplication().invokeLater { done(outcome) }
+    }
+}
+
+private fun errorText(e: Throwable): String = e.message ?: e.toString()
+
+/** Catalog, installed packages and updates. */
+class SidebarController(parent: Disposable, private val cli: AhubCli, private val open: (String, String, String?, String?) -> Unit) {
+    private val page = WebPage(parent, "sidebar", ::receive)
+    private var tab = "catalog"
+    private var query = ""
+    private var tools: List<String> = emptyList()
+    private var loading = true
+    private var error: String? = null
+    private var catalog = JsonArray()
+    private var installed = JsonArray()
+    private var updates = JsonArray()
+    private var warnings = JsonArray()
+    private var loadId = 0
+
+    val component: JComponent get() = page.component
+
+    private fun post() {
+        val state = JsonObject().apply {
+            addProperty("tab", tab)
+            addProperty("query", query)
+            add("tools", JsonArray().apply { tools.forEach(::add) })
+            addProperty("loading", loading)
+            error?.let { addProperty("error", it) }
+            add("catalog", catalog)
+            add("installed", installed)
+            add("updates", updates)
+            add("warnings", warnings)
+        }
+        page.post(JsonObject().apply { addProperty("type", "sidebar"); add("state", state) })
+    }
+
+    fun load() {
+        val id = ++loadId
+        loading = true
+        post()
+        val q = query
+        val t = tools
+        offUi({ Triple(runCatching { cli.listData() }, runCatching { cli.outdatedData() }, runCatching { cli.searchData(q) }) }) { outcome ->
+            if (id != loadId) return@offUi
+            val (list, outdated, search) = outcome.getOrThrow()
+            val failure = listOf(list, outdated, search).mapNotNull { it.exceptionOrNull() }
+                .firstOrNull { it !is AhubException || it.code != "NOT_FOUND" }
+            error = failure?.let(::errorText)
+            installed = list.getOrNull()?.let(WebModel::installedCards) ?: JsonArray()
+            updates = outdated.getOrNull()?.let(WebModel::updateCards) ?: JsonArray()
+            catalog = search.getOrNull()?.let { WebModel.catalogCards(it, list.getOrNull(), t) } ?: JsonArray()
+            warnings = WebModel.warnings(search.getOrNull())
+            loading = false
+            post()
+        }
+    }
+
+    private fun card(ref: String): JsonObject? =
+        (catalog + installed + updates).map { it.asJsonObject }.firstOrNull { it.get("ref")?.asString == ref }
+
+    private fun receive(m: JsonObject) {
+        when (m.get("type")?.asString) {
+            "ready" -> load()
+            "tab" -> {
+                tab = m.get("tab")?.asString ?: tab
+                post()
+            }
+            "search" -> {
+                query = m.get("query")?.asString ?: ""
+                tools = m.getAsJsonArray("tools")?.map { it.asString } ?: emptyList()
+                load()
+            }
+            "refresh" -> load()
+            "open", "act" -> {
+                val ref = m.get("ref")?.asString ?: return
+                val c = card(ref)
+                open(ref, c?.get("name")?.asString ?: ref, c?.get("webUrl")?.asString, m.get("action")?.asString)
+            }
+            "updateAll" -> open(ALL_PACKAGES, Texts.t("title.updateAll"), null, "update")
+            "openWeb" -> m.get("url")?.asString?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let(BrowserUtil::browse)
+        }
+    }
+
+    companion object {
+        const val ALL_PACKAGES = "*"
+    }
+}
+
+/** One package: its content, then the plan of a change, applied only after approval of that exact plan. */
+class PackageController(
+    parent: Disposable,
+    private val cli: AhubCli,
+    private val ref: String,
+    private val title: String,
+    private val webUrl: String?,
+    private val onChanged: () -> Unit,
+) {
+    private val page = WebPage(parent, "panel", ::receive)
+    private val state = JsonObject().apply { addProperty("title", title) }
+    private var kind = ChangeKind.ADD
+    private var tools: List<String> = AgentecaSettings.getInstance().tools
+    private var overwrite: List<String> = emptyList()
+    private var pendingAction: String? = null
+
+    val component: JComponent get() = page.component
+
+    private fun set(vararg changes: Pair<String, Any?>) {
+        for ((k, v) in changes) when (v) {
+            null -> state.remove(k)
+            is String -> state.addProperty(k, v)
+            is Boolean -> state.addProperty(k, v)
+            is JsonObject -> state.add(k, v)
+            else -> state.addProperty(k, v.toString())
+        }
+        page.post(JsonObject().apply { addProperty("type", "panel"); add("state", state) })
+    }
+
+    /** Shows the package, then computes the plan of [action] if one was asked. */
+    fun open(action: String?) {
+        pendingAction = action
+        if (ref == SidebarController.ALL_PACKAGES) return
+        set("busy" to Texts.t("progress.readingPackage", title))
+        offUi({ Pair(cli.infoData(ref), runCatching { cli.listData() }.getOrNull()) }) { outcome ->
+            outcome.onSuccess { (info, list) ->
+                val name = info.get("name")?.asString
+                val installed = list?.getAsJsonArray("packages")?.any {
+                    val p = it.asJsonObject
+                    p.get("direct")?.asBoolean == true && p.get("name")?.asString == name
+                } ?: false
+                set("busy" to null, "error" to null, "pkg" to WebModel.packageView(info, ref, installed, webUrl))
+            }.onFailure { e -> set("busy" to null, "error" to errorText(e)) }
+        }
+    }
+
+    private fun packages(): List<String> = if (ref == SidebarController.ALL_PACKAGES) emptyList() else listOf(ref)
+
+    fun start(action: String, chosen: List<String>? = null) {
+        kind = when (action) {
+            "update" -> ChangeKind.UPDATE
+            "remove" -> ChangeKind.REMOVE
+            else -> ChangeKind.ADD
+        }
+        if (chosen != null) tools = chosen
+        set("busy" to Texts.t("progress.planning", title), "error" to null, "done" to null, "chooseTools" to null)
+        offUi({ cli.planData(kind, packages(), tools, overwrite) }) { outcome ->
+            outcome.onSuccess { plan -> set("busy" to null, "plan" to WebModel.planView(kind.command, plan)) }
+                .onFailure { e ->
+                    if (e is AhubException && e.code == "NO_TARGET") set("busy" to null, "plan" to null, "chooseTools" to true)
+                    else set("busy" to null, "error" to errorText(e))
+                }
+        }
+    }
+
+    private fun apply(planHash: String) {
+        val plan = state.getAsJsonObject("plan") ?: return
+        if (plan.get("planHash")?.asString != planHash || plan.getAsJsonObject("scan")?.get("blocked")?.asBoolean == true) return
+        set("busy" to Texts.t("progress.title", title))
+        offUi({ cli.applyData(kind, packages(), planHash, tools, overwrite) }) { outcome ->
+            outcome.onSuccess { data ->
+                overwrite = emptyList()
+                val result = AhubJson.plan(data)
+                state.getAsJsonObject("pkg")?.addProperty("installed", kind != ChangeKind.REMOVE)
+                set("busy" to null, "plan" to null, "done" to Texts.t("done.message", result.written, result.removed))
+                onChanged()
+            }.onFailure { e -> set("busy" to null, "error" to errorText(e)) }
+        }
+    }
+
+    private fun receive(m: JsonObject) {
+        when (m.get("type")?.asString) {
+            "ready" -> {
+                set()
+                pendingAction?.let { start(it) }
+                pendingAction = null
+            }
+            "plan" -> start(m.get("action")?.asString ?: "install", m.getAsJsonArray("tools")?.map { it.asString })
+            "apply" -> m.get("planHash")?.asString?.let(::apply)
+            "overwrite" -> {
+                // Agreement to lose these files changes the plan: it is computed again and shown.
+                overwrite = state.getAsJsonObject("plan")?.getAsJsonArray("conflicts")?.map { it.asString } ?: emptyList()
+                start(kind.command.replace("add", "install"))
+            }
+            "cancel" -> {
+                overwrite = emptyList()
+                set("plan" to null, "chooseTools" to null, "error" to null)
+            }
+            "openWeb" -> m.get("url")?.asString?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let(BrowserUtil::browse)
+        }
+    }
+}
+
+/** The tool window with the web interface: the catalog, and one closeable tab per package opened. */
+class AgentecaWebUi(private val project: Project, private val toolWindow: ToolWindow, private val cli: AhubCli) {
+    private val contents = mutableMapOf<String, Content>()
+    private lateinit var sidebar: SidebarController
+
+    fun install() {
+        val factory = ContentFactory.getInstance()
+        sidebar = SidebarController(toolWindow.disposable, cli, ::openPackage)
+        val main = factory.createContent(sidebar.component, Texts.t("tab.catalog"), false).apply { isCloseable = false }
+        toolWindow.contentManager.addContent(main)
+    }
+
+    private fun openPackage(ref: String, name: String, webUrl: String?, action: String?) {
+        val manager = toolWindow.contentManager
+        contents[ref]?.let { existing ->
+            manager.setSelectedContent(existing)
+            return
+        }
+        val disposable = Disposer.newDisposable("Agenteca package $ref")
+        Disposer.register(toolWindow.disposable, disposable)
+        val controller = PackageController(disposable, cli, ref, name, webUrl) { sidebar.load() }
+        val content = ContentFactory.getInstance().createContent(controller.component, name, false).apply {
+            isCloseable = true
+            setDisposer {
+                contents.remove(ref)
+                Disposer.dispose(disposable)
+            }
+        }
+        contents[ref] = content
+        manager.addContent(content)
+        manager.setSelectedContent(content)
+        controller.open(action)
+    }
+}

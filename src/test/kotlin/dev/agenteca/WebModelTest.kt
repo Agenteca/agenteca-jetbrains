@@ -1,0 +1,57 @@
+package dev.agenteca
+
+import com.google.gson.JsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Data of the web interface, built from real outputs of "ahub --json" (fixtures). */
+class WebModelTest {
+    private fun data(name: String): JsonObject =
+        AhubJson.dataOrThrow(AhubJson.parseEnvelope(javaClass.getResource("/fixtures/$name.json")!!.readText()))
+
+    @Test
+    fun `catalog cards name packages as name@registry and filter by tool`() {
+        val cards = WebModel.catalogCards(data("search"), null, emptyList())
+        assertEquals(1, cards.size())
+        val card = cards[0].asJsonObject
+        assertEquals("demo-pack@tests", card.get("ref").asString)
+        assertEquals("install", card.get("action").asString)
+        assertEquals(listOf("claude", "cursor"), card.getAsJsonArray("tools").map { it.asString })
+        assertEquals(0, WebModel.catalogCards(data("search"), null, listOf("codex")).size())
+    }
+
+    @Test
+    fun `installed and update cards`() {
+        val installed = WebModel.installedCards(data("list"))
+        assertTrue(installed.size() > 0)
+        assertEquals("remove", installed[0].asJsonObject.get("action").asString)
+        val updates = WebModel.updateCards(data("outdated"))
+        updates.forEach { assertEquals("update", it.asJsonObject.get("action").asString) }
+    }
+
+    @Test
+    fun `package view lists what it runs and its files`() {
+        val view = WebModel.packageView(data("info"), "demo@tests", false, "javascript:alert(1)")
+        assertEquals("demo@tests", view.get("ref").asString)
+        assertFalse("a non-web link is not kept", view.has("webUrl"))
+        assertTrue(view.getAsJsonArray("files").size() > 0)
+        assertTrue(view.getAsJsonObject("scan").has("blocked"))
+    }
+
+    @Test
+    fun `plan view keeps the hash, the files and the scan`() {
+        val plan = WebModel.planView("add", data("plan-add"))
+        assertEquals(64, plan.get("planHash").asString.length)
+        assertTrue(plan.getAsJsonArray("write").size() > 0)
+        assertFalse(plan.get("empty").asBoolean)
+        assertTrue(WebModel.planView("add", data("plan-blocked")).getAsJsonObject("scan").get("blocked").asBoolean)
+    }
+
+    @Test
+    fun `every text of the web interface exists`() {
+        val strings = WebModel.strings()
+        for ((key, value) in strings.entrySet()) assertFalse(key, value.asString.isBlank() || value.asString.startsWith("web."))
+    }
+}

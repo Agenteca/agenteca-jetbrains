@@ -29,6 +29,16 @@ class AhubCli(private val ahubPath: () -> String, private val workDir: String, p
 
     fun packageText(ref: String): String = AhubJson.packageText(data(listOf("info", ref, "--files")))
 
+    // Raw data of the contract, for the web interface (see WebModel).
+    fun listData(): JsonObject = data(listOf("list"))
+    fun outdatedData(): JsonObject = data(listOf("outdated"))
+    fun searchData(query: String): JsonObject = data(listOf("search") + query.split(" ").filter(String::isNotBlank))
+    fun infoData(ref: String): JsonObject = data(listOf("info", ref, "--files"))
+    fun planData(kind: ChangeKind, packages: List<String>, tools: List<String>, overwrite: List<String>): JsonObject =
+        data(listOf(kind.command) + packages + "--dry-run" + changeArgs(tools, overwrite))
+    fun applyData(kind: ChangeKind, packages: List<String>, planHash: String, tools: List<String>, overwrite: List<String>): JsonObject =
+        data(listOf(kind.command) + packages + listOf("--yes", "--expect-plan", planHash) + changeArgs(tools, overwrite))
+
     private fun changeArgs(tools: List<String>, overwrite: List<String>): List<String> =
         (if (tools.isEmpty()) emptyList() else listOf("--tool", tools.joinToString(","))) + overwrite.flatMap { listOf("--overwrite", it) }
 

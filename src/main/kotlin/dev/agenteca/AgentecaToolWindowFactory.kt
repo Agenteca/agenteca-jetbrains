@@ -32,6 +32,7 @@ import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.JBTextArea
 import com.intellij.ui.content.ContentFactory
+import com.intellij.ui.jcef.JBCefApp
 import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
 import java.awt.Dimension
@@ -63,6 +64,11 @@ class AgentecaToolWindowFactory : ToolWindowFactory, DumbAware {
         Texts.locale = DynamicBundle.getLocale()
         val base = project.basePath ?: return
         val cli = AhubCli({ AgentecaSettings.getInstance().ahubPath }, base, ideRunner)
+        // The web interface needs the IDE's browser (JCEF); without it, the plain lists below remain.
+        if (JBCefApp.isSupported()) {
+            AgentecaWebUi(project, toolWindow, cli).install()
+            return
+        }
         val ui = AgentecaPanels(project, cli)
         val factory = ContentFactory.getInstance()
         toolWindow.contentManager.addContent(factory.createContent(ui.installed.component, Texts.t("tab.installed"), false))
@@ -164,7 +170,7 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
 
     private fun askAndInstall() {
         val ref = Messages.showInputDialog(project, Texts.t("install.prompt"), Texts.t("install.title"), null)?.trim()
-        if (!ref.isNullOrEmpty()) change(ChangeKind.ADD, listOf(ref), "Installer $ref")
+        if (!ref.isNullOrEmpty()) change(ChangeKind.ADD, listOf(ref), Texts.t("title.install", ref))
     }
 
     private fun showPackage(row: PackageRow) {
@@ -178,7 +184,7 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
 
     /** Plan → reading → agreement → application of the exact plan. */
     private fun change(kind: ChangeKind, packages: List<String>, title: String, tools: List<String> = AgentecaSettings.getInstance().tools, overwrite: List<String> = emptyList()) {
-        background("$title — calcul du plan", {
+        background(Texts.t("progress.planning", title), {
             try {
                 cli.plan(kind, packages, tools, overwrite)
             } catch (e: AhubException) {
@@ -224,7 +230,7 @@ private class PlanDialog(project: Project, title: String, private val intro: Str
     init {
         this.title = title
         if (okText != null) setOKButtonText(okText)
-        setCancelButtonText(if (onlyClose) "Fermer" else "Annuler")
+        setCancelButtonText(if (onlyClose) Texts.t("dialog.close") else Texts.t("dialog.cancel"))
         init()
     }
 

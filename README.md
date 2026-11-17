@@ -16,23 +16,22 @@ If `ahub` is not found, set its path in **Settings > Tools > Agenteca**.
 
 ## What it does
 
-An **Agenteca** tool window, on the right, with three tabs:
+An **Agenteca** tool window, on the right, with the same interface as the VS Code extension, in the look of the catalog site:
 
-| Tab | Content | Actions |
-|---|---|---|
-| **Installed** | Packages of the project | Install a package, show content, remove |
-| **Updates** | Packages to update | Update, update all |
-| **Catalog** | Packages of the configured registries | Search, show content, install |
+- **Catalog** tab: a search field, filters by tool, and **Explore**, **Installed** and **Updates** views made of cards (icon, description, tools) with an Install, Update or Remove button.
+- One closeable tab per **package** opened: what it installs, what it can run on your machine (hooks, MCP servers with their exact command), every file, the security check, and a link to its page on the catalog site. The plan of an installation, update or removal is shown and applied there.
+
+The interface is drawn by the IDE's own browser (JCEF), from the files of `src/main/resources/webview` (built in `agenteca-vscode`, copied by `scripts/sync-webview.sh`). Colours and fonts come from the IDE theme. When the IDE cannot run JCEF, the plugin falls back to plain lists with the same actions and dialogs.
 
 ## Nothing is written without your agreement
 
 1. The plugin asks `ahub` for the **plan** and shows it: files written or removed, configuration files modified, hooks and MCP servers with their exact command, result of the security scan.
-2. You click **Apply**, or you cancel.
+2. You click **Apply this plan**, or you cancel.
 3. `ahub` applies that exact plan; if the repository changed in between, it refuses.
 
 - A package whose scan finds a **critical problem** cannot be installed from the plugin.
 - A **file edited by hand** is only overwritten or deleted after a separate agreement, which lists those files.
-- The content of a package opens as **read-only plain text**.
+- The content of a package is shown as **plain text**, never interpreted: the page writes every text from a package as text, loads nothing from the network, and only talks to the plugin, which runs `ahub` itself.
 
 ## Languages
 
@@ -47,16 +46,18 @@ Texts live in `src/main/resources/messages/AgentecaBundle.properties` (English) 
 | `AhubModel.kt` | Reading of the `ahub --json` contract and text of the plan. No dependency on the platform. |
 | `AhubCli.kt` | Building of the command lines |
 | `Texts.kt` | Texts in the language of the IDE (plain `ResourceBundle`, testable without an IDE) |
-| `AgentecaToolWindowFactory.kt` | Tool window, actions, dialogs; runs `ahub` with `GeneralCommandLine` |
+| `AgentecaToolWindowFactory.kt` | Tool window; runs `ahub` with `GeneralCommandLine`; plain lists when JCEF is missing |
+| `WebUi.kt` | JCEF pages of the web interface (catalog, package tabs) and their messages |
+| `WebModel.kt` | Data of the web interface, built from the `ahub --json` contract. No dependency on the platform. |
 | `AgentecaSettings.kt` | Settings |
 
 The plugin bundles no library: Kotlin and Gson are those of the IDE.
 
 ## Checked, not checked
 
-- Checked: compilation against IntelliJ IDEA 2025.3; 16 unit tests, including the reading of **real outputs** of `ahub` 0.1.0 (`src/test/resources/fixtures`) and the completeness of the translations.
+- Checked: compilation against IntelliJ IDEA 2025.3; 21 unit tests, including the reading of **real outputs** of `ahub` 0.1.0 (`src/test/resources/fixtures`) and the completeness of the translations.
 - Checked: JetBrains' plugin verifier (`verifyPlugin`) reports it compatible with IntelliJ IDEA 2025.3 (IU-253), with no use of deprecated, experimental or internal API.
-- Not checked: the interface itself. The plugin has never been run inside an IDE: the tool window, the dialogs and the settings have been neither seen nor tested, in any language. That is the first thing to check (`./gradlew runIde`).
+- Checked: the web interface itself, in the VS Code extension and in a browser (same files). Not checked: its display inside a JetBrains IDE (JCEF), the fallback lists and the settings, in any language. That is the first thing to check (`./gradlew runIde`).
 - Not checked: IDEs other than IntelliJ IDEA, and macOS or Windows.
 
 ## Development

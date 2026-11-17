@@ -1,0 +1,245 @@
+package dev.agenteca
+
+import com.google.gson.JsonArray
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+
+/*
+ * Data of the web interface (the same one as the VS Code extension, see resources/webview),
+ * built from the "ahub --json" contract. No IDE class here: tested on its own.
+ */
+
+private fun JsonObject.str(key: String): String? = get(key)?.takeIf { it.isJsonPrimitive }?.asString
+private fun JsonObject.bool(key: String): Boolean = get(key)?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
+private fun JsonObject.int(key: String): Int = get(key)?.takeIf { it.isJsonPrimitive }?.asInt ?: 0
+private fun JsonObject.arr(key: String): JsonArray = get(key)?.takeIf { it.isJsonArray }?.asJsonArray ?: JsonArray()
+private fun JsonObject.obj(key: String): JsonObject? = get(key)?.takeIf { it.isJsonObject }?.asJsonObject
+private fun JsonArray.objects(): List<JsonObject> = filter(JsonElement::isJsonObject).map { it.asJsonObject }
+private fun JsonArray.strings(): List<String> = filter(JsonElement::isJsonPrimitive).map { it.asString }
+private fun strings(values: List<String>) = JsonArray().apply { values.forEach(::add) }
+
+object WebModel {
+    private val toolIds = setOf("claude", "codex", "copilot", "cursor")
+
+    private fun card(ref: String, name: String, description: String, meta: String, tools: List<String>, action: String, webUrl: String? = null) =
+        JsonObject().apply {
+            addProperty("ref", ref)
+            addProperty("name", name)
+            addProperty("description", description)
+            addProperty("meta", meta)
+            add("tools", strings(tools.filter { it in toolIds }))
+            if (webUrl != null && Regex("^https?://").containsMatchIn(webUrl)) addProperty("webUrl", webUrl)
+            addProperty("action", action)
+        }
+
+    fun installedCards(list: JsonObject): JsonArray = JsonArray().apply {
+        for (p in list.arr("packages").objects().filter { it.bool("direct") }) {
+            val identity = p.str("identity") ?: ""
+            add(
+                card(
+                    ref = if (p.str("source") == "local") identity.removePrefix("local:") else identity,
+                    name = p.str("name") ?: identity,
+                    description = Texts.t("web.managedFiles", p.arr("files").size() + p.arr("mergedFiles").size()),
+                    meta = p.str("resolvedTag") ?: p.str("version") ?: p.str("commit")?.take(7) ?: "",
+                    tools = p.arr("targets").strings(),
+                    action = "remove",
+                ),
+            )
+        }
+    }
+
+    fun updateCards(outdated: JsonObject): JsonArray = JsonArray().apply {
+        for (p in outdated.arr("packages").objects().filter { it.bool("outdated") }) {
+            add(
+                card(
+                    ref = p.str("identity") ?: "",
+                    name = p.str("name") ?: "",
+                    description = Texts.t("row.latest", p.str("latest")),
+                    meta = "${p.str("current")} → ${p.str("wanted")}",
+                    tools = emptyList(),
+                    action = "update",
+                ),
+            )
+        }
+    }
+
+    /** Catalog results; a package already installed (same name) is marked as such. */
+    fun catalogCards(search: JsonObject, list: JsonObject?, tools: List<String>): JsonArray = JsonArray().apply {
+        val installed = list?.arr("packages")?.objects()?.filter { it.bool("direct") }?.mapNotNull { it.str("name") }?.toSet() ?: emptySet()
+        for (r in search.arr("results").objects()) {
+            val rTools = r.arr("tools").strings()
+            if (tools.isNotEmpty() && rTools.none { it in tools }) continue
+            val name = r.str("name") ?: continue
+            add(
+                card(
+                    ref = "$name@${r.str("registry")}",
+                    name = name,
+                    description = r.str("description") ?: Texts.t("row.noDescription"),
+                    meta = r.str("version") ?: "",
+                    tools = rTools,
+                    action = if (name in installed) "installed" else "install",
+                    webUrl = r.str("webUrl"),
+                ),
+            )
+        }
+    }
+
+    fun warnings(search: JsonObject?): JsonArray =
+        strings(search?.arr("failures")?.objects()?.map { "${it.str("registry")}: ${it.str("message")}" }.orEmpty())
+
+    private fun scan(scan: JsonObject?): JsonObject {
+        val s = scan ?: JsonObject()
+        val summary = s.obj("summary") ?: JsonObject()
+        return JsonObject().apply {
+            addProperty("blocked", s.bool("blocked"))
+            addProperty("critical", summary.int("critical"))
+            addProperty("warning", summary.int("warning"))
+            add(
+                "findings",
+                JsonArray().apply {
+                    for (f in s.arr("findings").objects())
+                        add(
+                            JsonObject().apply {
+                                addProperty("severity", f.str("severity") ?: "")
+                                addProperty("where", "${f.str("path")}:${f.int("line")}")
+                                addProperty("message", f.str("message") ?: "")
+                            },
+                        )
+                },
+            )
+        }
+    }
+
+    private fun run(kind: String, name: String, detail: String) = JsonObject().apply {
+        addProperty("kind", kind)
+        addProperty("name", name)
+        addProperty("detail", detail)
+    }
+
+    fun packageView(info: JsonObject, ref: String, installed: Boolean, webUrl: String?): JsonObject {
+        val c = info.obj("contents") ?: JsonObject()
+        val sections = listOf(
+            "skills" to Texts.t("label.skills"),
+            "agents" to Texts.t("label.agents"),
+            "commands" to Texts.t("label.commands"),
+            "instructions" to Texts.t("label.instructions"),
+            "hooks" to Texts.t("label.hooks"),
+            "mcpServers" to Texts.t("web.mcpServers"),
+        )
+        return JsonObject().apply {
+            addProperty("ref", ref)
+            addProperty("name", info.str("name") ?: ref)
+            info.str("version")?.let { addProperty("version", it) }
+            info.str("description")?.let { addProperty("description", it) }
+            info.str("license")?.let { addProperty("license", it) }
+            addProperty("source", info.str("dep") ?: ref)
+            info.str("commit")?.let { addProperty("commit", it) }
+            (webUrl ?: info.str("webUrl"))?.takeIf { Regex("^https?://").containsMatchIn(it) }?.let { addProperty("webUrl", it) }
+            addProperty("installed", installed)
+            add(
+                "contents",
+                JsonArray().apply {
+                    for ((key, label) in sections) {
+                        val items = c.arr(key).strings()
+                        if (items.isNotEmpty()) add(JsonObject().apply { addProperty("label", label); add("items", strings(items)) })
+                    }
+                },
+            )
+            add(
+                "runs",
+                JsonArray().apply {
+                    c.arr("hooks").strings().forEach { add(run("hook", it, Texts.t("web.hookDetail"))) }
+                    for (m in info.arr("mcpServers").objects()) {
+                        val command = m.str("command")?.let { cmd -> (listOf(cmd) + m.arr("args").strings()).joinToString(" ") } ?: m.str("url") ?: ""
+                        add(run("mcp", m.str("name") ?: "", command))
+                    }
+                },
+            )
+            add("scan", scan(info.obj("scan")))
+            add(
+                "files",
+                JsonArray().apply {
+                    for (f in info.arr("files").objects())
+                        add(
+                            JsonObject().apply {
+                                addProperty("path", f.str("path") ?: "")
+                                addProperty("size", f.int("size"))
+                                f.str("text")?.let { addProperty("text", it) }
+                            },
+                        )
+                },
+            )
+        }
+    }
+
+    fun planView(kind: String, plan: JsonObject): JsonObject {
+        val parsed = AhubJson.plan(plan)
+        return JsonObject().apply {
+            addProperty("kind", kind)
+            addProperty("planHash", parsed.planHash)
+            add("targets", strings(parsed.targets))
+            add("write", JsonArray().apply { parsed.files.forEach { f -> add(JsonObject().apply { addProperty("path", f.path); addProperty("action", f.action) }) } })
+            add("remove", JsonArray().apply { parsed.removals.forEach { f -> add(JsonObject().apply { addProperty("path", f.path); addProperty("conflict", f.action == "conflict") }) } })
+            add("config", JsonArray().apply { parsed.configs.forEach { c -> add(JsonObject().apply { addProperty("path", c.path); addProperty("changes", c.changes.joinToString(", ")) }) } })
+            add("runs", JsonArray().apply { parsed.executables.forEach { e -> add(run(if (e.kind == "hook") "hook" else "mcp", e.name, "${e.command} (${e.target}, ${e.detail})")) } })
+            add("scan", scan(plan.obj("scan")))
+            add("conflicts", strings(parsed.conflicts))
+            addProperty("empty", !parsed.hasChanges)
+        }
+    }
+
+    /** Texts of the web interface, in the language of the IDE (same keys as the VS Code extension). */
+    fun strings(): JsonObject = JsonObject().apply {
+        mapOf(
+            "search" to Texts.t("web.search"),
+            "explore" to Texts.t("web.explore"),
+            "installedTab" to Texts.t("tab.installed"),
+            "updatesTab" to Texts.t("tab.updates"),
+            "install" to Texts.t("action.install"),
+            "installed" to Texts.t("web.installed"),
+            "update" to Texts.t("action.update"),
+            "remove" to Texts.t("action.remove"),
+            "updateAll" to Texts.t("action.updateAll"),
+            "refresh" to Texts.t("action.refresh"),
+            "loading" to Texts.t("web.loading"),
+            "noResult" to Texts.t("web.noResult"),
+            "nothingInstalled" to Texts.t("empty.installed"),
+            "upToDate" to Texts.t("empty.updates"),
+            "seeOnAgenteca" to Texts.t("web.seeOnAgenteca"),
+            "overview" to Texts.t("web.overview"),
+            "contents" to Texts.t("web.contents"),
+            "security" to Texts.t("web.security"),
+            "chooseFile" to Texts.t("web.chooseFile"),
+            "notShown" to Texts.t("web.notShown"),
+            "whatItInstalls" to Texts.t("web.whatItInstalls"),
+            "whatRuns" to Texts.t("web.whatRuns"),
+            "nothingRuns" to Texts.t("web.nothingRuns"),
+            "nothingToReport" to Texts.t("web.nothingToReport"),
+            "critical" to Texts.t("web.critical"),
+            "warnings" to Texts.t("web.warnings"),
+            "blocked" to Texts.t("web.blocked"),
+            "source" to Texts.t("web.source"),
+            "license" to Texts.t("web.license"),
+            "revision" to Texts.t("web.revision"),
+            "planTitle" to Texts.t("web.planTitle"),
+            "planFor" to Texts.t("web.planFor"),
+            "planWrite" to Texts.t("web.planWrite"),
+            "planRemove" to Texts.t("web.planRemove"),
+            "planConfig" to Texts.t("web.planConfig"),
+            "planRuns" to Texts.t("web.planRuns"),
+            "noScript" to Texts.t("web.noScript"),
+            "apply" to Texts.t("plan.apply"),
+            "cancel" to Texts.t("conflicts.cancel"),
+            "conflicts" to Texts.t("web.conflicts"),
+            "overwrite" to Texts.t("conflicts.overwrite"),
+            "chooseTools" to Texts.t("tools.title"),
+            "noTool" to Texts.t("tools.none"),
+            "continue" to Texts.t("web.continue"),
+            "nothingToDo" to Texts.t("upToDate"),
+            "hook" to Texts.t("web.hook"),
+            "mcp" to Texts.t("label.mcpServer"),
+            "tools" to Texts.t("web.tools"),
+            "allTools" to Texts.t("web.allTools"),
+        ).forEach { (k, v) -> addProperty(k, v) }
+    }
+}

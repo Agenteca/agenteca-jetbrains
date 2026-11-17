@@ -1,0 +1,444 @@
+"use strict";
+(() => {
+  // webview/main.ts
+  var vscode = acquireVsCodeApi();
+  var boot = JSON.parse(document.getElementById("boot").textContent);
+  var s = boot.strings;
+  var app = document.getElementById("app");
+  var TOOLS = [
+    { id: "claude", label: "Claude Code" },
+    { id: "codex", label: "Codex" },
+    { id: "copilot", label: "Copilot" },
+    { id: "cursor", label: "Cursor" }
+  ];
+  var toolLabel = (id) => TOOLS.find((x) => x.id === id)?.label ?? id;
+  function h(tag, props = {}, ...children) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (v === void 0 || v === false || v === null) continue;
+      if (k === "class") el.className = String(v);
+      else if (k === "style") el.setAttribute("style", String(v));
+      else if (k.startsWith("on") && typeof v === "function")
+        el.addEventListener(k.slice(2), v);
+      else if (v === true) el.setAttribute(k, "");
+      else el.setAttribute(k, String(v));
+    }
+    for (const c of children) if (c !== null && c !== void 0 && c !== false) el.append(c);
+    return el;
+  }
+  function fill(el, ...children) {
+    el.replaceChildren(
+      ...children.filter((c) => c !== null && c !== void 0 && c !== false)
+    );
+  }
+  function hue(name) {
+    let n = 0;
+    for (const ch of name) n = (n * 31 + ch.codePointAt(0)) % 360;
+    return n;
+  }
+  function icon(name, large = false) {
+    const words = name.split(/[-_.\s]+/).filter((w) => w && w.toLowerCase() !== "agenteca");
+    const letters = words.slice(0, 2).map((w) => w[0].toUpperCase()).join("") || name.slice(0, 1).toUpperCase();
+    const n = hue(name);
+    return h(
+      "span",
+      {
+        class: large ? "icon large" : "icon",
+        "aria-hidden": "true",
+        style: `background:linear-gradient(135deg,hsl(${n} 70% 48%),hsl(${(n + 40) % 360} 75% 45%))`
+      },
+      letters
+    );
+  }
+  var dots = (tools) => h("span", { class: "dots" }, ...tools.map((t) => h("span", { class: `dot ${t}`, title: toolLabel(t) })));
+  var sidebar;
+  var typing;
+  function actionButton(card) {
+    const send = (action) => (e) => {
+      e.stopPropagation();
+      vscode.postMessage({ type: "act", ref: card.ref, action });
+    };
+    if (card.action === "install")
+      return h("button", { class: "mini accent", onclick: send("install") }, s.install);
+    if (card.action === "update")
+      return h("button", { class: "mini accent", onclick: send("update") }, s.update);
+    if (card.action === "remove") return h("button", { class: "mini", onclick: send("remove") }, s.remove);
+    return h("span", { class: "mini ok" }, `\u2713 ${s.installed}`);
+  }
+  function cardItem(card) {
+    const open = () => vscode.postMessage({ type: "open", ref: card.ref });
+    return h(
+      "li",
+      {},
+      h(
+        "div",
+        {
+          class: "item",
+          role: "button",
+          tabindex: "0",
+          title: card.description,
+          onclick: open,
+          onkeydown: (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              open();
+            }
+          }
+        },
+        icon(card.name),
+        h(
+          "span",
+          { class: "body" },
+          h("b", {}, card.name),
+          h("span", { class: "desc" }, card.description),
+          h("span", { class: "meta" }, card.tools.length > 0 && dots(card.tools), card.meta)
+        ),
+        h("span", { class: "act" }, actionButton(card))
+      )
+    );
+  }
+  function renderSidebar(state) {
+    sidebar = state;
+    const active = document.activeElement?.id;
+    const search = h("input", {
+      id: "q",
+      type: "search",
+      placeholder: s.search,
+      "aria-label": s.search,
+      value: state.query,
+      oninput: (e) => {
+        window.clearTimeout(typing);
+        const query = e.target.value;
+        typing = window.setTimeout(
+          () => vscode.postMessage({ type: "search", query, tools: state.tools }),
+          300
+        );
+      }
+    });
+    const pills = h(
+      "div",
+      { class: "pills", role: "group", "aria-label": s.tools },
+      ...TOOLS.map(
+        (tool) => h(
+          "button",
+          {
+            class: "pill",
+            "aria-pressed": String(state.tools.includes(tool.id)),
+            onclick: () => {
+              const tools = state.tools.includes(tool.id) ? state.tools.filter((x) => x !== tool.id) : [...state.tools, tool.id];
+              vscode.postMessage({ type: "search", query: search.value, tools });
+            }
+          },
+          h("span", { class: `dot ${tool.id}` }),
+          tool.label
+        )
+      )
+    );
+    const tab = (id, label, count) => h(
+      "button",
+      {
+        role: "tab",
+        "aria-selected": String(state.tab === id),
+        onclick: () => vscode.postMessage({ type: "tab", tab: id })
+      },
+      label,
+      count ? h("span", { class: "count" }, String(count)) : null
+    );
+    const list = state.tab === "catalog" ? state.catalog : state.tab === "installed" ? state.installed : state.updates;
+    const empty = state.tab === "catalog" ? s.noResult : state.tab === "installed" ? s.nothingInstalled : s.upToDate;
+    fill(
+      app,
+      h(
+        "div",
+        { class: "pad" },
+        h("div", { class: "search" }, search),
+        state.tab === "catalog" && pills,
+        h(
+          "div",
+          { class: "tabs", role: "tablist" },
+          tab("catalog", s.explore),
+          tab("installed", s.installedTab, state.installed.length),
+          tab("updates", s.updatesTab, state.updates.length)
+        )
+      ),
+      state.error ? h("p", { class: "notice danger", role: "alert" }, state.error) : null,
+      ...state.warnings.map((w) => h("p", { class: "notice warning" }, w)),
+      state.tab === "updates" && state.updates.length > 1 ? h(
+        "div",
+        { class: "pad" },
+        h(
+          "button",
+          { class: "mini accent wide", onclick: () => vscode.postMessage({ type: "updateAll" }) },
+          s.updateAll
+        )
+      ) : null,
+      state.loading && list.length === 0 ? h("p", { class: "muted pad" }, s.loading) : list.length === 0 ? h("p", { class: "muted pad" }, empty) : h("ul", { class: "list" }, ...list.map(cardItem))
+    );
+    if (active === "q") {
+      search.focus();
+      search.setSelectionRange(search.value.length, search.value.length);
+    }
+  }
+  var panelTab = "overview";
+  var selectedFile;
+  var lastAction = "install";
+  function scanBlock(scan) {
+    const tone = scan.blocked ? "danger" : scan.critical + scan.warning > 0 ? "warning" : "ok";
+    return h(
+      "div",
+      { class: `notice ${tone}` },
+      h(
+        "p",
+        {},
+        h("b", {}, s.security),
+        " \u2014 ",
+        scan.blocked ? s.blocked : scan.critical + scan.warning === 0 ? s.nothingToReport : `${scan.critical} ${s.critical}, ${scan.warning} ${s.warnings}`
+      ),
+      scan.findings.length > 0 ? h(
+        "ul",
+        {},
+        ...scan.findings.map((f) => h("li", {}, h("code", {}, f.where), ` [${f.severity}] ${f.message}`))
+      ) : null
+    );
+  }
+  function runsList(runs) {
+    return runs.length === 0 ? h("p", { class: "muted" }, s.nothingRuns) : h(
+      "ul",
+      { class: "runs" },
+      ...runs.map(
+        (r) => h(
+          "li",
+          {},
+          h("span", { class: "sign" }, r.kind === "hook" ? "\u26A1" : "\u25A3"),
+          h(
+            "div",
+            {},
+            h("b", {}, `${r.kind === "hook" ? s.hook : s.mcp} ${r.name}`),
+            r.kind === "hook" ? h("span", { class: "muted" }, r.detail) : h("code", {}, r.detail)
+          )
+        )
+      )
+    );
+  }
+  function planBlock(plan) {
+    const section = (title, items) => items.length === 0 ? null : h(
+      "section",
+      {},
+      h("h4", {}, `${title} (${items.length})`),
+      h("ul", { class: "files-list" }, ...items)
+    );
+    const sign = { create: "+", update: "~", conflict: "!" };
+    return h(
+      "section",
+      { class: "plan" },
+      h(
+        "header",
+        {},
+        h("b", {}, s.planTitle),
+        h("span", { class: "muted mono" }, `${plan.planHash.slice(0, 8)}\u2026`)
+      ),
+      plan.empty ? h("p", { class: "pad" }, s.nothingToDo) : h(
+        "div",
+        { class: "pad" },
+        h("p", {}, h("b", {}, s.planFor), " ", plan.targets.map((x) => toolLabel(x)).join(", ")),
+        section(
+          s.planWrite,
+          plan.write.map((f) => h("li", { class: f.action }, `${sign[f.action]} ${f.path}`))
+        ),
+        section(
+          s.planRemove,
+          plan.remove.map((f) => h("li", { class: f.conflict ? "conflict" : "remove" }, `- ${f.path}`))
+        ),
+        section(
+          s.planConfig,
+          plan.config.map((c) => h("li", { class: "update" }, `~ ${c.path} \u2014 ${c.changes}`))
+        ),
+        h("h4", {}, s.planRuns),
+        runsList(plan.runs),
+        scanBlock(plan.scan),
+        plan.conflicts.length > 0 ? h(
+          "div",
+          { class: "notice warning" },
+          h("p", {}, s.conflicts),
+          h("ul", {}, ...plan.conflicts.map((c) => h("li", {}, h("code", {}, c)))),
+          h(
+            "button",
+            { class: "mini", onclick: () => vscode.postMessage({ type: "overwrite" }) },
+            s.overwrite
+          )
+        ) : null,
+        h("p", { class: "muted" }, s.noScript)
+      ),
+      h(
+        "footer",
+        {},
+        h("button", { class: "btn", onclick: () => vscode.postMessage({ type: "cancel" }) }, s.cancel),
+        !plan.empty && h(
+          "button",
+          {
+            class: "btn accent",
+            disabled: plan.scan.blocked || plan.conflicts.length > 0,
+            onclick: () => vscode.postMessage({ type: "apply", planHash: plan.planHash })
+          },
+          s.apply
+        )
+      )
+    );
+  }
+  function chooseToolsBlock() {
+    const boxes = TOOLS.map(
+      (tool) => h("input", { type: "checkbox", value: tool.id, id: `tool-${tool.id}` })
+    );
+    return h(
+      "section",
+      { class: "plan" },
+      h("header", {}, h("b", {}, s.chooseTools), h("span", { class: "muted" }, s.noTool)),
+      h(
+        "div",
+        { class: "pad tools-choice" },
+        ...TOOLS.map((tool, i) => h("label", { for: `tool-${tool.id}` }, boxes[i], ` ${tool.label}`))
+      ),
+      h(
+        "footer",
+        {},
+        h("button", { class: "btn", onclick: () => vscode.postMessage({ type: "cancel" }) }, s.cancel),
+        h(
+          "button",
+          {
+            class: "btn accent",
+            onclick: () => {
+              const tools = boxes.filter((b) => b.checked).map((b) => b.value);
+              if (tools.length > 0) vscode.postMessage({ type: "plan", action: lastAction, tools });
+            }
+          },
+          s.continue
+        )
+      )
+    );
+  }
+  function renderPanel(state) {
+    const pkg = state.pkg;
+    const act = (action) => () => {
+      lastAction = action;
+      vscode.postMessage({ type: "plan", action });
+    };
+    const head = pkg ? h(
+      "header",
+      { class: "head" },
+      icon(pkg.name, true),
+      h(
+        "div",
+        {},
+        h("h1", {}, pkg.name),
+        h("p", { class: "muted" }, [pkg.version, pkg.license].filter(Boolean).join(" \xB7 ")),
+        !state.plan && !state.chooseTools && h(
+          "div",
+          { class: "actions" },
+          pkg.installed ? h("button", { class: "btn", onclick: act("remove") }, s.remove) : h("button", { class: "btn accent", onclick: act("install") }, s.install),
+          pkg.installed && h("button", { class: "btn", onclick: act("update") }, s.update),
+          pkg.webUrl && h(
+            "button",
+            { class: "btn", onclick: () => vscode.postMessage({ type: "openWeb", url: pkg.webUrl }) },
+            `${s.seeOnAgenteca} \u2197`
+          )
+        )
+      )
+    ) : h("header", { class: "head" }, h("h1", {}, state.title));
+    const tabs = pkg ? h(
+      "div",
+      { class: "tabs", role: "tablist" },
+      ...[
+        ["overview", s.overview],
+        ["files", `${s.contents} (${pkg.files.length})`],
+        ["security", s.security]
+      ].map(
+        ([id, label]) => h(
+          "button",
+          {
+            role: "tab",
+            "aria-selected": String(panelTab === id),
+            onclick: () => {
+              panelTab = id;
+              renderPanel(state);
+            }
+          },
+          label
+        )
+      )
+    ) : null;
+    let body = null;
+    if (pkg && panelTab === "overview")
+      body = h(
+        "div",
+        {},
+        pkg.description ? h("p", { class: "lead" }, pkg.description) : null,
+        h("h3", {}, s.whatItInstalls),
+        h("ul", {}, ...pkg.contents.map((c) => h("li", {}, h("b", {}, c.label), " \u2014 ", c.items.join(", ")))),
+        h("h3", {}, s.whatRuns),
+        runsList(pkg.runs),
+        h(
+          "dl",
+          { class: "facts" },
+          h("dt", {}, s.source),
+          h("dd", {}, h("code", {}, pkg.source)),
+          pkg.commit ? h("dt", {}, s.revision) : null,
+          pkg.commit ? h("dd", {}, h("code", {}, pkg.commit.slice(0, 12))) : null
+        )
+      );
+    if (pkg && panelTab === "files") {
+      const file = pkg.files.find((f) => f.path === selectedFile) ?? pkg.files.find((f) => f.text !== void 0);
+      body = h(
+        "div",
+        { class: "files" },
+        h(
+          "ul",
+          { class: "tree" },
+          ...pkg.files.map(
+            (f) => h(
+              "li",
+              {},
+              h(
+                "button",
+                {
+                  "aria-current": String(f.path === file?.path),
+                  disabled: f.text === void 0,
+                  onclick: () => {
+                    selectedFile = f.path;
+                    renderPanel(state);
+                  }
+                },
+                f.path,
+                f.text === void 0 ? ` (${s.notShown})` : ""
+              )
+            )
+          )
+        ),
+        file?.text !== void 0 ? h("pre", {}, h("code", {}, file.text)) : h("p", { class: "muted" }, s.chooseFile)
+      );
+    }
+    if (pkg && panelTab === "security")
+      body = h("div", {}, scanBlock(pkg.scan), h("h3", {}, s.whatRuns), runsList(pkg.runs));
+    fill(
+      app,
+      h(
+        "main",
+        { class: "panel" },
+        head,
+        state.busy ? h("p", { class: "notice", role: "status" }, state.busy) : null,
+        state.error ? h("p", { class: "notice danger", role: "alert" }, state.error) : null,
+        state.done ? h("p", { class: "notice ok", role: "status" }, state.done) : null,
+        state.chooseTools ? chooseToolsBlock() : null,
+        state.plan ? planBlock(state.plan) : null,
+        !state.plan && !state.chooseTools && tabs,
+        !state.plan && !state.chooseTools && body
+      )
+    );
+  }
+  window.addEventListener("message", (event) => {
+    const m = event.data;
+    if (m.type === "sidebar" && boot.mode === "sidebar") renderSidebar(m.state);
+    if (m.type === "panel" && boot.mode === "panel") renderPanel(m.state);
+  });
+  if (boot.mode === "sidebar" && !sidebar) fill(app, h("p", { class: "muted pad" }, s.loading));
+  vscode.postMessage({ type: "ready" });
+})();

@@ -1,0 +1,450 @@
+/*
+ * "Vitrine" look inside VS Code: neutral colours come from the editor theme (light, dark, high
+ * contrast), accents, icons and tool colours from the Agenteca catalog site.
+ */
+:root {
+  --accent: #5646ff;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(86, 70, 255, 0.14);
+  --ok: #0f6e3f;
+  --warn: #8a4b00;
+  --danger: #b4232f;
+  --claude: #d0663f;
+  --codex: #10a37f;
+  --copilot: #8250df;
+  --cursor: #2d2d2d;
+  --line: var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.35)));
+  --muted: var(--vscode-descriptionForeground);
+  --hover: var(--vscode-list-hoverBackground);
+  --code-bg: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.12));
+}
+body.vscode-dark,
+body.vscode-high-contrast {
+  --accent: #9a91ff;
+  --accent-text: #0b0c14;
+  --accent-soft: rgba(154, 145, 255, 0.18);
+  --ok: #6fdba5;
+  --warn: #f5b062;
+  --danger: #ff8f9a;
+  --cursor: #d0d0d0;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 0;
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  line-height: 1.45;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+code,
+pre {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.92em;
+}
+.muted {
+  color: var(--muted);
+}
+.mono {
+  font-family: var(--vscode-editor-font-family);
+}
+.pad {
+  padding: 8px 12px;
+}
+[hidden] {
+  display: none !important;
+}
+
+/* --- Small parts ---------------------------------------------------------- */
+
+.icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 12.5px;
+  color: #ffffff;
+  flex: none;
+}
+.icon.large {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  font-size: 21px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  display: inline-block;
+}
+.dot.claude {
+  background: var(--claude);
+}
+.dot.codex {
+  background: var(--codex);
+}
+.dot.copilot {
+  background: var(--copilot);
+}
+.dot.cursor {
+  background: var(--cursor);
+}
+.dots {
+  display: inline-flex;
+  gap: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.mini,
+.btn {
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 99px;
+  cursor: pointer;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.mini {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+.btn {
+  height: 30px;
+  padding: 0 14px;
+  font-size: 12.5px;
+}
+.mini.accent,
+.btn.accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.mini.ok {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ok);
+  border-color: transparent;
+  cursor: default;
+}
+.mini.wide {
+  width: 100%;
+}
+button[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.notice {
+  margin: 8px 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.notice.ok {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.notice.warning {
+  border-color: var(--warn);
+}
+.notice.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.notice p {
+  margin: 0;
+}
+.notice ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+/* --- Sidebar -------------------------------------------------------------- */
+
+.search input {
+  width: 100%;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--vscode-input-border, var(--line));
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  padding: 0 10px;
+}
+.pills {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.pill {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: transparent;
+  font-size: 11.5px;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  cursor: pointer;
+}
+.pill[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.tabs {
+  display: flex;
+  gap: 2px;
+  margin-top: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  border: 0;
+  background: none;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.tabs button[aria-selected='true'] {
+  color: var(--vscode-foreground);
+  border-bottom-color: var(--accent);
+}
+.count {
+  font-size: 10.5px;
+  background: var(--accent);
+  color: var(--accent-text);
+  border-radius: 99px;
+  padding: 0 6px;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 6px 12px;
+  display: grid;
+  gap: 4px;
+}
+.item {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  align-items: start;
+}
+.item:hover,
+.item:focus-visible {
+  background: var(--hover);
+  border-color: var(--line);
+}
+.item .body {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.item b {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.item .desc {
+  color: var(--muted);
+  font-size: 12px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.item .meta {
+  color: var(--muted);
+  font-size: 11px;
+}
+.item .act {
+  align-self: center;
+}
+
+/* --- Package panel -------------------------------------------------------- */
+
+.panel {
+  max-width: 900px;
+  padding: 20px 28px 40px;
+}
+.panel .notice {
+  margin: 12px 0;
+}
+.head {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.head h1 {
+  margin: 0;
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+.head p {
+  margin: 4px 0 10px;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lead {
+  font-size: 14px;
+}
+.panel .tabs {
+  margin-top: 18px;
+}
+.panel h3 {
+  font-size: 13px;
+  margin: 18px 0 6px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin-top: 16px;
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+  color: var(--vscode-foreground);
+  overflow-wrap: anywhere;
+}
+.runs {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.runs li {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 8px;
+}
+.runs .sign {
+  color: var(--warn);
+}
+.runs code {
+  display: block;
+  margin-top: 2px;
+  background: var(--code-bg);
+  padding: 2px 6px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.files {
+  display: grid;
+  grid-template-columns: minmax(180px, 280px) 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+.tree {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.tree button {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.tree button[aria-current='true'] {
+  background: var(--accent-soft);
+}
+.files pre {
+  margin: 0;
+  padding: 12px;
+  background: var(--code-bg);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 70vh;
+  overflow: auto;
+}
+.plan {
+  margin-top: 16px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.plan > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--accent-soft);
+}
+.plan h4 {
+  margin: 12px 0 4px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.files-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.files-list .create {
+  color: var(--ok);
+}
+.files-list .update {
+  color: var(--warn);
+}
+.files-list .conflict,
+.files-list .remove {
+  color: var(--danger);
+}
+.plan > footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+.tools-choice {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+@media (max-width: 560px) {
+  .files {
+    grid-template-columns: 1fr;
+  }
+}
