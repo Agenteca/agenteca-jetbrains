@@ -10,7 +10,7 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
@@ -170,9 +170,9 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
     private fun showPackage(row: PackageRow) {
         background(Texts.t("progress.readingPackage", row.name), { cli.packageText(row.ref) }) { text ->
             // Read-only plain text: the content of a package is not trusted.
-            val file = LightVirtualFile("${row.name} — contenu.txt", PlainTextFileType.INSTANCE, text)
+            val file = LightVirtualFile("${row.name} — content.txt", PlainTextFileType.INSTANCE, text)
             file.isWritable = false
-            FileEditorManager.getInstance(project).openFile(file, true)
+            OpenFileDescriptor(project, file).navigate(true)
         }
     }
 

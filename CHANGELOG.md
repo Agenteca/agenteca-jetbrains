@@ -5,6 +5,10 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+### Fixed
+
+- Opening the content of a package no longer uses an API deprecated in IntelliJ 2026.3 (reported by the JetBrains Marketplace verifier).
+
 ## [0.1.0] - 2026-11-14
 
 ### Added
