@@ -280,6 +280,10 @@ button[disabled] {
   color: var(--muted);
   font-size: 11px;
 }
+.item .meta .pop {
+  margin-left: 8px;
+  white-space: nowrap;
+}
 .item .act {
   align-self: center;
 }

@@ -23,6 +23,24 @@ class WebModelTest {
     }
 
     @Test
+    fun `catalog cards keep the GitHub stars and the rating when there are some`() {
+        val search = com.google.gson.JsonParser.parseString(
+            """{"results":[
+              {"name":"a","registry":"agenteca","source":"x/a","stars":42,"rating":{"average":4.5,"count":12}},
+              {"name":"b","registry":"agenteca","source":"x/b","stars":0,"rating":{"average":9,"count":1}}
+            ]}""",
+        ).asJsonObject
+        val cards = WebModel.catalogCards(search, null, emptyList())
+        val a = cards[0].asJsonObject
+        assertEquals(42, a.get("stars").asInt)
+        assertEquals(4.5, a.getAsJsonObject("rating").get("average").asDouble, 0.0)
+        assertEquals(12, a.getAsJsonObject("rating").get("count").asInt)
+        val b = cards[1].asJsonObject
+        assertFalse(b.has("stars"))
+        assertFalse(b.has("rating"))
+    }
+
+    @Test
     fun `installed and update cards`() {
         val installed = WebModel.installedCards(data("list"))
         assertTrue(installed.size() > 0)

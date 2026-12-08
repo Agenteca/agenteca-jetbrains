@@ -21,7 +21,16 @@ private fun strings(values: List<String>) = JsonArray().apply { values.forEach(:
 object WebModel {
     private val toolIds = setOf("claude", "codex", "copilot", "cursor")
 
-    private fun card(ref: String, name: String, description: String, meta: String, tools: List<String>, action: String, webUrl: String? = null) =
+    private fun card(
+        ref: String,
+        name: String,
+        description: String,
+        meta: String,
+        tools: List<String>,
+        action: String,
+        webUrl: String? = null,
+        popularity: JsonObject? = null,
+    ) =
         JsonObject().apply {
             addProperty("ref", ref)
             addProperty("name", name)
@@ -29,8 +38,23 @@ object WebModel {
             addProperty("meta", meta)
             add("tools", strings(tools.filter { it in toolIds }))
             if (webUrl != null && Regex("^https?://").containsMatchIn(webUrl)) addProperty("webUrl", webUrl)
+            popularity?.entrySet()?.forEach { (k, v) -> add(k, v) }
             addProperty("action", action)
         }
+
+    /** GitHub stars and ratings given by an Agenteca catalog, only when there are some. */
+    private fun popularity(r: JsonObject): JsonObject = JsonObject().apply {
+        val stars = r.get("stars")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt ?: 0
+        if (stars > 0) addProperty("stars", stars)
+        val rating = r.obj("rating")
+        val average = rating?.get("average")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble
+        val count = rating?.int("count") ?: 0
+        if (average != null && average in 1.0..5.0 && count > 0)
+            add("rating", JsonObject().apply {
+                addProperty("average", average)
+                addProperty("count", count)
+            })
+    }
 
     fun installedCards(list: JsonObject): JsonArray = JsonArray().apply {
         for (p in list.arr("packages").objects().filter { it.bool("direct") }) {
@@ -79,6 +103,7 @@ object WebModel {
                     tools = rTools,
                     action = if (name in installed) "installed" else "install",
                     webUrl = r.str("webUrl"),
+                    popularity = popularity(r),
                 ),
             )
         }
@@ -206,6 +231,8 @@ object WebModel {
             "nothingInstalled" to Texts.t("empty.installed"),
             "upToDate" to Texts.t("empty.updates"),
             "seeOnAgenteca" to Texts.t("web.seeOnAgenteca"),
+            "rated" to Texts.t("web.rated"),
+            "ghStars" to Texts.t("web.ghStars"),
             "overview" to Texts.t("web.overview"),
             "contents" to Texts.t("web.contents"),
             "security" to Texts.t("web.security"),

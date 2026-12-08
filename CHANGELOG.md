@@ -8,7 +8,7 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 ### Changed
 
 - New interface, shared with the VS Code extension and in the "Vitrine" style of the catalog site: catalog with cards and tool filters, one tab per package with its content and security check, plan shown and applied in that tab. Drawn by JCEF; plain lists remain when JCEF is missing.
-- The official Agenteca catalog is searched with no setup (with `ahub` 0.2).
+- The official Agenteca catalog is searched with no setup (with `ahub` 0.2). Its cards show the rating and the GitHub stars of each package.
 
 ### Fixed
 

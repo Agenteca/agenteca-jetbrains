@@ -65,6 +65,26 @@
     if (card.action === "remove") return h("button", { class: "mini", onclick: send("remove") }, s.remove);
     return h("span", { class: "mini ok" }, `\u2713 ${s.installed}`);
   }
+  var format = (message, ...args) => message.replace(/\{(\d+)\}/g, (_, i) => args[Number(i)] ?? "");
+  function popularity(card) {
+    const lang = document.documentElement.lang || "en";
+    const compact = new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 1 });
+    const out = [];
+    if (card.rating) {
+      const avg = new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(
+        card.rating.average
+      );
+      const label = format(s.rated, avg, compact.format(card.rating.count));
+      out.push(h("span", { class: "pop", title: label, "aria-label": label }, `\u2605 ${avg}`));
+    }
+    if (card.stars) {
+      const label = format(s.ghStars, new Intl.NumberFormat(lang).format(card.stars));
+      out.push(
+        h("span", { class: "pop", title: label, "aria-label": label }, `\u2606 ${compact.format(card.stars)}`)
+      );
+    }
+    return out;
+  }
   function cardItem(card) {
     const open = () => vscode.postMessage({ type: "open", ref: card.ref });
     return h(
@@ -91,7 +111,13 @@
           { class: "body" },
           h("b", {}, card.name),
           h("span", { class: "desc" }, card.description),
-          h("span", { class: "meta" }, card.tools.length > 0 && dots(card.tools), card.meta)
+          h(
+            "span",
+            { class: "meta" },
+            card.tools.length > 0 && dots(card.tools),
+            card.meta,
+            ...popularity(card)
+          )
         ),
         h("span", { class: "act" }, actionButton(card))
       )
