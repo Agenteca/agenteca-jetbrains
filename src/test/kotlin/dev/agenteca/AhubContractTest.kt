@@ -25,6 +25,18 @@ class AhubContractTest {
     }
 
     @Test
+    fun `keeps the notices of ahub apart from its warnings`() {
+        val envelope = AhubJson.parseEnvelope(
+            """{"schemaVersion":"1.0","command":"add","ok":true,"data":{},"error":null,"warnings":[
+              {"code":"INSTALL_COUNT_NOTICE","message":"Agenteca counts installs anonymously."},
+              {"code":"CONFIG_ENTRY_SKIPPED","message":"skipped"}
+            ]}""",
+        )
+        assertEquals(listOf("Agenteca counts installs anonymously.", "skipped"), envelope.warnings)
+        assertEquals(listOf("Agenteca counts installs anonymously."), envelope.notices)
+    }
+
+    @Test
     fun `refuses unreadable output or a contract of another major version`() {
         assertEquals("AHUB_OUTPUT", assertThrows(AhubException::class.java) { AhubJson.parseEnvelope("pas du json") }.code)
         assertEquals("AHUB_OUTPUT", assertThrows(AhubException::class.java) { AhubJson.parseEnvelope("[]") }.code)

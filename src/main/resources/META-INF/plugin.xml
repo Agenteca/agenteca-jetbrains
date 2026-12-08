@@ -19,5 +19,6 @@
         <applicationService serviceImplementation="dev.agenteca.AgentecaSettings"/>
         <applicationConfigurable parentId="tools" id="io.github.agenteca.settings" displayName="Agenteca"
                                  instance="dev.agenteca.AgentecaConfigurable"/>
+        <notificationGroup id="Agenteca" displayType="BALLOON"/>
     </extensions>
 </idea-plugin>

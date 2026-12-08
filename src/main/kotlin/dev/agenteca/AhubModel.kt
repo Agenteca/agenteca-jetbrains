@@ -14,7 +14,19 @@ const val SUPPORTED_SCHEMA_MAJOR = "1"
 
 class AhubException(val code: String, message: String) : Exception(message)
 
-data class Envelope(val command: String, val ok: Boolean, val data: JsonObject?, val warnings: List<String>, val errorCode: String?, val errorMessage: String?)
+/** `notices`: messages meant for the user, such as the one about anonymous install counts. */
+data class Envelope(
+    val command: String,
+    val ok: Boolean,
+    val data: JsonObject?,
+    val warnings: List<String>,
+    val errorCode: String?,
+    val errorMessage: String?,
+    val notices: List<String> = emptyList(),
+)
+
+/** Result of an applied plan, with the notices of ahub to show to the user. */
+data class Applied(val data: JsonObject, val notices: List<String>)
 
 data class PackageRow(val ref: String, val name: String, val detail: String, val tooltip: String)
 
@@ -71,6 +83,9 @@ object AhubJson {
             warnings = root.arr("warnings").objects().mapNotNull { it.str("message") },
             errorCode = error?.str("code"),
             errorMessage = error?.str("message"),
+            notices = root.arr("warnings").objects()
+                .filter { it.str("code")?.endsWith("_NOTICE") == true }
+                .mapNotNull { it.str("message") },
         )
     }
 

@@ -83,6 +83,12 @@
         h("span", { class: "pop", title: label, "aria-label": label }, `\u2606 ${compact.format(card.stars)}`)
       );
     }
+    if (card.installs) {
+      const label = format(s.installCount, new Intl.NumberFormat(lang).format(card.installs));
+      out.push(
+        h("span", { class: "pop", title: label, "aria-label": label }, `\u2193 ${compact.format(card.installs)}`)
+      );
+    }
     return out;
   }
   function cardItem(card) {

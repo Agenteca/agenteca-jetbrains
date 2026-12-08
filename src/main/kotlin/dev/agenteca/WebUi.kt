@@ -4,6 +4,9 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.intellij.ide.BrowserUtil
+import com.intellij.notification.NotificationAction
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.editor.colors.EditorColorsManager
@@ -255,14 +258,25 @@ class PackageController(
         if (plan.get("planHash")?.asString != planHash || plan.getAsJsonObject("scan")?.get("blocked")?.asBoolean == true) return
         set("busy" to Texts.t("progress.title", title))
         offUi({ cli.applyData(kind, packages(), planHash, tools, overwrite) }) { outcome ->
-            outcome.onSuccess { data ->
+            outcome.onSuccess { applied ->
                 overwrite = emptyList()
-                val result = AhubJson.plan(data)
+                val result = AhubJson.plan(applied.data)
+                applied.notices.forEach(::notify)
                 state.getAsJsonObject("pkg")?.addProperty("installed", kind != ChangeKind.REMOVE)
                 set("busy" to null, "plan" to null, "done" to Texts.t("done.message", result.written, result.removed))
                 onChanged()
             }.onFailure { e -> set("busy" to null, "error" to errorText(e)) }
         }
+    }
+
+    /** Shown once by ahub: what install counts send, with a way to turn them off at once. */
+    private fun notify(notice: String) {
+        NotificationGroupManager.getInstance().getNotificationGroup("Agenteca")
+            .createNotification(notice, NotificationType.INFORMATION)
+            .addAction(NotificationAction.createSimpleExpiring(Texts.t("notice.turnOff")) {
+                offUi({ cli.setInstallCount(false) }) { }
+            })
+            .notify(null)
     }
 
     private fun receive(m: JsonObject) {

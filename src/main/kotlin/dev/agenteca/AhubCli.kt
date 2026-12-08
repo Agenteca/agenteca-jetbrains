@@ -36,8 +36,15 @@ class AhubCli(private val ahubPath: () -> String, private val workDir: String, p
     fun infoData(ref: String): JsonObject = data(listOf("info", ref, "--files"))
     fun planData(kind: ChangeKind, packages: List<String>, tools: List<String>, overwrite: List<String>): JsonObject =
         data(listOf(kind.command) + packages + "--dry-run" + changeArgs(tools, overwrite))
-    fun applyData(kind: ChangeKind, packages: List<String>, planHash: String, tools: List<String>, overwrite: List<String>): JsonObject =
-        data(listOf(kind.command) + packages + listOf("--yes", "--expect-plan", planHash) + changeArgs(tools, overwrite))
+    fun applyData(kind: ChangeKind, packages: List<String>, planHash: String, tools: List<String>, overwrite: List<String>): Applied {
+        val envelope = call(listOf(kind.command) + packages + listOf("--yes", "--expect-plan", planHash) + changeArgs(tools, overwrite))
+        return Applied(AhubJson.dataOrThrow(envelope), envelope.notices)
+    }
+
+    /** Turns the anonymous install counts of ahub on or off. */
+    fun setInstallCount(on: Boolean) {
+        data(listOf("config", "set", "install-count", if (on) "on" else "off"))
+    }
 
     private fun changeArgs(tools: List<String>, overwrite: List<String>): List<String> =
         (if (tools.isEmpty()) emptyList() else listOf("--tool", tools.joinToString(","))) + overwrite.flatMap { listOf("--overwrite", it) }

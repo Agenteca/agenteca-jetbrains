@@ -42,10 +42,12 @@ object WebModel {
             addProperty("action", action)
         }
 
-    /** GitHub stars and ratings given by an Agenteca catalog, only when there are some. */
+    /** GitHub stars, ratings and installs given by an Agenteca catalog, only when there are some. */
     private fun popularity(r: JsonObject): JsonObject = JsonObject().apply {
         val stars = r.get("stars")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt ?: 0
         if (stars > 0) addProperty("stars", stars)
+        val installs = r.get("installs")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt ?: 0
+        if (installs > 0) addProperty("installs", installs)
         val rating = r.obj("rating")
         val average = rating?.get("average")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble
         val count = rating?.int("count") ?: 0
@@ -233,6 +235,7 @@ object WebModel {
             "seeOnAgenteca" to Texts.t("web.seeOnAgenteca"),
             "rated" to Texts.t("web.rated"),
             "ghStars" to Texts.t("web.ghStars"),
+            "installCount" to Texts.t("web.installCount"),
             "overview" to Texts.t("web.overview"),
             "contents" to Texts.t("web.contents"),
             "security" to Texts.t("web.security"),
