@@ -9,7 +9,8 @@
     { id: "claude", label: "Claude Code" },
     { id: "codex", label: "Codex" },
     { id: "copilot", label: "Copilot" },
-    { id: "cursor", label: "Cursor" }
+    { id: "cursor", label: "Cursor" },
+    { id: "opencode", label: "OpenCode" }
   ];
   var toolLabel = (id) => TOOLS.find((x) => x.id === id)?.label ?? id;
   function h(tag, props = {}, ...children) {

@@ -30,7 +30,7 @@ class AgentecaSettings : PersistentStateComponent<AgentecaSettings.State> {
     val tools: List<String> get() = state.tools.split(',').map(String::trim).filter { it in SUPPORTED_TOOLS }
 
     companion object {
-        val SUPPORTED_TOOLS = listOf("claude", "codex", "copilot", "cursor")
+        val SUPPORTED_TOOLS = listOf("claude", "codex", "copilot", "cursor", "opencode")
         fun getInstance(): AgentecaSettings = service()
     }
 }

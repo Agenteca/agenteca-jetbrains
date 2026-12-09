@@ -248,7 +248,7 @@ private class PlanDialog(project: Project, title: String, private val intro: Str
 }
 
 private class ToolsDialog(project: Project) : DialogWrapper(project) {
-    private val boxes = listOf("claude" to "Claude Code", "codex" to "Codex", "copilot" to "GitHub Copilot", "cursor" to "Cursor").map { (id, label) -> id to JBCheckBox(label) }
+    private val boxes = listOf("claude" to "Claude Code", "codex" to "Codex", "copilot" to "GitHub Copilot", "cursor" to "Cursor", "opencode" to "OpenCode").map { (id, label) -> id to JBCheckBox(label) }
 
     init {
         title = Texts.t("tools.title")

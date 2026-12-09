@@ -5,6 +5,10 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+### Added
+
+- OpenCode among the target tools (settings, tool filters and pills).
+
 ### Changed
 
 - New interface, shared with the VS Code extension and in the "Vitrine" style of the catalog site: catalog with cards and tool filters, one tab per package with its content and security check, plan shown and applied in that tab. Drawn by JCEF; plain lists remain when JCEF is missing.

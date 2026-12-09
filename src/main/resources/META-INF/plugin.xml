@@ -5,7 +5,7 @@
     <vendor url="https://github.com/agenteca" email="agenteca@proton.me">Agenteca</vendor>
     <description><![CDATA[
         Browse a catalog of AI agents, read what a package contains, install it and keep it up to date
-        for Claude Code, Codex, GitHub Copilot and Cursor.<br/><br/>
+        for Claude Code, Codex, GitHub Copilot, Cursor and OpenCode.<br/><br/>
         The plugin is a thin shell over the <code>ahub</code> command: nothing is written before the plan
         (files, hooks, MCP servers, security scan) has been shown to you.<br/><br/>
         Available in English, French, Spanish, Chinese and Hindi.

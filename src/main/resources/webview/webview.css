@@ -13,6 +13,7 @@
   --codex: #10a37f;
   --copilot: #8250df;
   --cursor: #2d2d2d;
+  --opencode: #2f6fd6;
   --line: var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.35)));
   --muted: var(--vscode-descriptionForeground);
   --hover: var(--vscode-list-hoverBackground);
@@ -27,6 +28,7 @@ body.vscode-high-contrast {
   --warn: #f5b062;
   --danger: #ff8f9a;
   --cursor: #d0d0d0;
+  --opencode: #7aa5f2;
 }
 * {
   box-sizing: border-box;
@@ -102,6 +104,9 @@ pre {
 }
 .dot.cursor {
   background: var(--cursor);
+}
+.dot.opencode {
+  background: var(--opencode);
 }
 .dots {
   display: inline-flex;
