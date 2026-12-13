@@ -9,6 +9,7 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ### Fixed
 
+- The included `ahub` becomes 0.2.4: agents taken from a folder of a larger repository show their description.
 - Node.js is looked up in the `PATH` without `PathEnvironmentVariableUtil.findInPath`, which IntelliJ 2026.3 schedules for removal (reported by the JetBrains Marketplace verifier on 0.2.2).
 
 ## [0.2.2] - 2026-12-13
