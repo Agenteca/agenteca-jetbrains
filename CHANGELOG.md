@@ -5,6 +5,16 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-13
+
+### Added
+
+- "Explore by use": the uses (tags) of the catalog, with how many packages have each, as on the home page of the site; a click filters the list. Their names are translated.
+
+### Changed
+
+- The included `ahub` (0.2.3) opens a package from a large repository much faster the first time (about 4 seconds instead of more than a minute).
+
 ## [0.2.1] - 2026-12-13
 
 ### Changed

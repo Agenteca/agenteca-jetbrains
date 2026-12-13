@@ -130,6 +130,29 @@
       )
     );
   }
+  function usageChips(state) {
+    return h(
+      "div",
+      { class: "usages" },
+      h("p", { class: "usages-title" }, s.usagesTitle),
+      h(
+        "div",
+        { class: "pills", role: "group", "aria-label": s.usagesTitle },
+        ...(state.usages ?? []).map(
+          (u) => h(
+            "button",
+            {
+              class: "pill",
+              "aria-pressed": String(state.usage === u.tag),
+              onclick: () => vscode.postMessage({ type: "usage", tag: state.usage === u.tag ? void 0 : u.tag })
+            },
+            u.label,
+            h("span", { class: "count" }, String(u.count))
+          )
+        )
+      )
+    );
+  }
   function renderSidebar(state) {
     sidebar = state;
     const active = document.activeElement?.id;
@@ -186,6 +209,7 @@
         { class: "pad" },
         h("div", { class: "search" }, search),
         state.tab === "catalog" && pills,
+        state.tab === "catalog" && (state.usages ?? []).length > 1 ? usageChips(state) : null,
         h(
           "div",
           { class: "tabs", role: "tablist" },

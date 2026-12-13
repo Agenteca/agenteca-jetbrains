@@ -74,4 +74,22 @@ class WebModelTest {
         val strings = WebModel.strings()
         for ((key, value) in strings.entrySet()) assertFalse(key, value.asString.isBlank() || value.asString.startsWith("web."))
     }
+
+    @Test
+    fun `uses of the results are counted, named and filter the catalog`() {
+        val search = com.google.gson.JsonParser.parseString(
+            """{"results":[
+              {"name":"pdf","registry":"agenteca","tools":["claude"],"tags":["documents","data"]},
+              {"name":"docx","registry":"agenteca","tools":["claude"],"tags":["documents"]},
+              {"name":"hookify","registry":"agenteca","tools":["claude"],"tags":["agent-building","machine-learning"]}
+            ]}""",
+        ).asJsonObject
+        val usages = WebModel.usages(search).map { it.asJsonObject }
+        assertEquals(listOf("documents", "agent-building", "data", "machine-learning"), usages.map { it.get("tag").asString })
+        assertEquals(2, usages.first().get("count").asInt)
+        assertEquals("Agent building", usages[1].get("label").asString)
+        assertEquals("Machine learning", usages[3].get("label").asString)
+        val docs = WebModel.catalogCards(search, null, emptyList(), "documents").map { it.asJsonObject.get("name").asString }
+        assertEquals(listOf("pdf", "docx"), docs)
+    }
 }

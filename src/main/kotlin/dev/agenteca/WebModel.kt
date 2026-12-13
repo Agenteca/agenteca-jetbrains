@@ -90,11 +90,12 @@ object WebModel {
     }
 
     /** Catalog results; a package already installed (same name) is marked as such. */
-    fun catalogCards(search: JsonObject, list: JsonObject?, tools: List<String>): JsonArray = JsonArray().apply {
+    fun catalogCards(search: JsonObject, list: JsonObject?, tools: List<String>, usage: String? = null): JsonArray = JsonArray().apply {
         val installed = list?.arr("packages")?.objects()?.filter { it.bool("direct") }?.mapNotNull { it.str("name") }?.toSet() ?: emptySet()
         for (r in search.arr("results").objects()) {
             val rTools = r.arr("tools").strings()
             if (tools.isNotEmpty() && rTools.none { it in tools }) continue
+            if (usage != null && usage !in r.arr("tags").strings()) continue
             val name = r.str("name") ?: continue
             add(
                 card(
@@ -108,6 +109,41 @@ object WebModel {
                     popularity = popularity(r),
                 ),
             )
+        }
+    }
+
+    /** Readable name of a use (tag): those of the official catalog are translated, any other is shown as written. */
+    fun usageLabel(tag: String): String = when (tag) {
+        "agent-building" -> Texts.t("usage.agentBuilding")
+        "audio" -> Texts.t("usage.audio")
+        "ci" -> Texts.t("usage.ci")
+        "code-review" -> Texts.t("usage.codeReview")
+        "data" -> Texts.t("usage.data")
+        "deploy" -> Texts.t("usage.deploy")
+        "design" -> Texts.t("usage.design")
+        "development" -> Texts.t("usage.development")
+        "documents" -> Texts.t("usage.documents")
+        "git" -> Texts.t("usage.git")
+        "mcp" -> Texts.t("usage.mcp")
+        "open-source" -> Texts.t("usage.openSource")
+        "productivity" -> Texts.t("usage.productivity")
+        "refactoring" -> Texts.t("usage.refactoring")
+        "security" -> Texts.t("usage.security")
+        "testing" -> Texts.t("usage.testing")
+        else -> tag.replace(Regex("[-_]+"), " ").trim().replaceFirstChar { it.uppercase() }
+    }
+
+    /** Uses (tags) of the results, most frequent first, then by name; at most [limit]. */
+    fun usages(search: JsonObject?, limit: Int = 8): JsonArray {
+        val counts = mutableMapOf<String, Int>()
+        search?.arr("results")?.objects()?.forEach { r -> r.arr("tags").strings().toSet().forEach { counts[it] = (counts[it] ?: 0) + 1 } }
+        return JsonArray().apply {
+            counts.map { (tag, count) -> Triple(tag, usageLabel(tag), count) }
+                .sortedWith(compareByDescending<Triple<String, String, Int>> { it.third }.thenBy { it.second })
+                .take(limit)
+                .forEach { (tag, label, count) ->
+                    add(JsonObject().apply { addProperty("tag", tag); addProperty("label", label); addProperty("count", count) })
+                }
         }
     }
 
@@ -269,6 +305,7 @@ object WebModel {
             "hook" to Texts.t("web.hook"),
             "mcp" to Texts.t("label.mcpServer"),
             "tools" to Texts.t("web.tools"),
+            "usagesTitle" to Texts.t("web.usagesTitle"),
             "allTools" to Texts.t("web.allTools"),
         ).forEach { (k, v) -> addProperty(k, v) }
     }

@@ -111,6 +111,10 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
     private var tab = "catalog"
     private var query = ""
     private var tools: List<String> = emptyList()
+    private var usage: String? = null
+    private var usages = JsonArray()
+    private var lastSearch: JsonObject? = null
+    private var lastList: JsonObject? = null
     private var loading = true
     private var error: String? = null
     private var catalog = JsonArray()
@@ -126,6 +130,8 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             addProperty("tab", tab)
             addProperty("query", query)
             add("tools", JsonArray().apply { tools.forEach(::add) })
+            add("usages", usages)
+            usage?.let { addProperty("usage", it) }
             addProperty("loading", loading)
             error?.let { addProperty("error", it) }
             add("catalog", catalog)
@@ -150,7 +156,11 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             error = failure?.let(::errorText)
             installed = list.getOrNull()?.let(WebModel::installedCards) ?: JsonArray()
             updates = outdated.getOrNull()?.let(WebModel::updateCards) ?: JsonArray()
-            catalog = search.getOrNull()?.let { WebModel.catalogCards(it, list.getOrNull(), t) } ?: JsonArray()
+            lastSearch = search.getOrNull()
+            lastList = list.getOrNull()
+            usages = WebModel.usages(lastSearch)
+            if (usages.none { it.asJsonObject.get("tag")?.asString == usage }) usage = null
+            catalog = lastSearch?.let { WebModel.catalogCards(it, lastList, t, usage) } ?: JsonArray()
             warnings = WebModel.warnings(search.getOrNull())
             loading = false
             post()
@@ -173,6 +183,11 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
                 load()
             }
             "refresh" -> load()
+            "usage" -> {
+                usage = m.get("tag")?.takeIf { it.isJsonPrimitive }?.asString
+                catalog = lastSearch?.let { WebModel.catalogCards(it, lastList, tools, usage) } ?: JsonArray()
+                post()
+            }
             "open", "act" -> {
                 val ref = m.get("ref")?.asString ?: return
                 val c = card(ref)

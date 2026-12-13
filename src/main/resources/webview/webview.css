@@ -457,3 +457,22 @@ button[disabled] {
     grid-template-columns: 1fr;
   }
 }
+
+.usages {
+  margin-top: 10px;
+}
+.usages-title {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.usages .pill .count {
+  margin-left: 6px;
+}
+.usages .pill:not([aria-pressed='true']) .count {
+  background: var(--code-bg);
+  color: inherit;
+}
