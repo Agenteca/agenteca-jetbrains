@@ -1,7 +1,6 @@
 package dev.agenteca
 
 import com.intellij.execution.configurations.GeneralCommandLine
-import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.util.SystemInfo
@@ -51,6 +50,11 @@ object NodeLocator {
         ) + nvmVersions
     }
 
+    /** Node.js in each folder of a `PATH`, in order. */
+    fun inPath(path: String?, windows: Boolean): List<String> =
+        path.orEmpty().split(if (windows) ';' else ':').map(String::trim).filter(String::isNotEmpty)
+            .map { File(it, if (windows) "node.exe" else "node").path }
+
     /** `v22.11.0` → [22, 11, 0], for sorting the versions of nvm. */
     fun versionKey(name: String): Long =
         name.removePrefix("v").split('.').take(3).map { it.takeWhile(Char::isDigit).toLongOrNull() ?: 0 }
@@ -88,9 +92,8 @@ object IncludedAhub {
         nodeFound?.let { return it }
         val windows = SystemInfo.isWindows
         val home = System.getProperty("user.home")
-        val inPath = PathEnvironmentVariableUtil.findInPath(if (windows) "node.exe" else "node")?.path
         val children = { dir: String -> File(dir).list()?.toList() ?: emptyList() }
-        val paths = listOfNotNull(inPath) + NodeLocator.candidates(home, System.getenv(), windows, children)
+        val paths = NodeLocator.inPath(System.getenv("PATH"), windows) + NodeLocator.candidates(home, System.getenv(), windows, children)
         val found = paths.firstOrNull { File(it).canExecute() }
             ?: throw AhubException("AHUB_NODE_MISSING", Texts.t("error.nodeMissing", NodeLocator.MIN_MAJOR))
         val output = try {

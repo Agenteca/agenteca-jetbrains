@@ -34,4 +34,13 @@ class IncludedAhubTest {
         assertEquals(20, NodeLocator.major("20.1.0"))
         assertNull(NodeLocator.major("node: command not found"))
     }
+
+    @Test
+    fun `looks for Node in each folder of the PATH`() {
+        assertEquals(listOf("/usr/local/bin/node", "/home/ana/bin/node"), NodeLocator.inPath("/usr/local/bin::/home/ana/bin", windows = false))
+        val windows = NodeLocator.inPath("C:\\nodejs;C:\\tools", windows = true)
+        assertEquals(2, windows.size)
+        assertTrue(windows.all { it.endsWith("node.exe") })
+        assertEquals(emptyList<String>(), NodeLocator.inPath(null, windows = false))
+    }
 }

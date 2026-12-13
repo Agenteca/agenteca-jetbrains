@@ -2,7 +2,7 @@
 
 Browse a catalog of AI agents, read what a package contains, install it and keep it up to date — for Claude Code, Codex, GitHub Copilot and Cursor — from IntelliJ IDEA and the other JetBrains IDEs (2025.3 and later).
 
-> Status: 0.2.2. Install it from the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/36194-agenteca). The signed `.zip` of each version is also attached to its GitHub release, for **Settings > Plugins > ⚙ > Install Plugin from Disk…**.
+> Status: 0.2.3. Install it from the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/36194-agenteca). The signed `.zip` of each version is also attached to its GitHub release, for **Settings > Plugins > ⚙ > Install Plugin from Disk…**.
 
 ## Requirements
 
@@ -51,7 +51,7 @@ The plugin bundles no library: Kotlin and Gson are those of the IDE.
 
 ## Checked, not checked
 
-- Checked: compilation against IntelliJ IDEA 2025.3; 28 tests, including the included `ahub` run with the machine's Node.js on the IntelliJ platform, the reading of **real outputs** of `ahub` (`src/test/resources/fixtures`) and the completeness of the translations.
+- Checked: compilation against IntelliJ IDEA 2025.3; 29 tests, including the included `ahub` run with the machine's Node.js on the IntelliJ platform, the reading of **real outputs** of `ahub` (`src/test/resources/fixtures`) and the completeness of the translations.
 - Checked: JetBrains' plugin verifier (`verifyPlugin`) reports it compatible with IntelliJ IDEA 2025.3 (IU-253), with no use of deprecated, experimental or internal API.
 - Checked: the web interface itself, in the VS Code extension and in a browser (same files). Not checked: its display inside a JetBrains IDE (JCEF), the fallback lists and the settings, in any language. That is the first thing to check (`./gradlew runIde`).
 - Not checked: IDEs other than IntelliJ IDEA, and macOS or Windows.
