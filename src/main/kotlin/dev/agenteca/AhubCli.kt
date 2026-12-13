@@ -13,9 +13,9 @@ enum class ChangeKind(val command: String) { ADD("add"), UPDATE("update"), REMOV
  * Gateway to the ahub CLI. No installation logic here: the plugin
  * asks for a plan, shows it, then has that exact plan applied.
  */
-class AhubCli(private val ahubPath: () -> String, private val workDir: String, private val runner: ProcessRunner) {
+class AhubCli(private val command: () -> List<String>, private val workDir: String, private val runner: ProcessRunner) {
 
-    private fun call(args: List<String>): Envelope = AhubJson.parseEnvelope(runner.run(listOf(ahubPath()) + args + "--json", workDir))
+    private fun call(args: List<String>): Envelope = AhubJson.parseEnvelope(runner.run(command() + args + "--json", workDir))
 
     private fun data(args: List<String>): JsonObject = AhubJson.dataOrThrow(call(args))
 

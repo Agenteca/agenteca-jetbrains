@@ -12,7 +12,8 @@ import javax.swing.JComponent
 @State(name = "AgentecaSettings", storages = [Storage("agenteca.xml")])
 class AgentecaSettings : PersistentStateComponent<AgentecaSettings.State> {
     class State {
-        var ahubPath: String = "ahub"
+        /** Empty: the ahub included in the plugin. */
+        var ahubPath: String = ""
         var tools: String = ""
     }
 
@@ -24,7 +25,8 @@ class AgentecaSettings : PersistentStateComponent<AgentecaSettings.State> {
         state = loaded
     }
 
-    val ahubPath: String get() = state.ahubPath.ifBlank { "ahub" }
+    /** Path of an ahub command set by the user; empty: the one included in the plugin. */
+    val ahubPath: String get() = state.ahubPath.trim()
 
     /** Target tools at installation; empty: those of the manifest or those detected. */
     val tools: List<String> get() = state.tools.split(',').map(String::trim).filter { it in SUPPORTED_TOOLS }

@@ -5,6 +5,13 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-13
+
+### Changed
+
+- `ahub` is included in the plugin and runs with the Node.js of the computer (20 or later), found in the `PATH` of the IDE or in the usual places: nothing to install from npm. Without Node.js, the tool window says so and links to nodejs.org. The command setting is now empty by default; set it to use another `ahub`.
+- The included `ahub` (0.2.2) ranks search results by relevance and finds packages by their publisher (`anthropic`, `openai`).
+
 ## [0.2.0] - 2026-12-13
 
 ### Added

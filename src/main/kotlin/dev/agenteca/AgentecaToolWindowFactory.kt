@@ -43,7 +43,7 @@ import javax.swing.JList
 import javax.swing.JPanel
 import javax.swing.ListSelectionModel
 
-/** Runs ahub with the environment of a terminal, to find a binary installed by npm. */
+/** Runs ahub with the environment of a terminal (an ahub set in the settings may rely on its PATH). */
 private val ideRunner = ProcessRunner { command, workDir ->
     val line = GeneralCommandLine(command)
         .withWorkDirectory(workDir)
@@ -63,7 +63,11 @@ class AgentecaToolWindowFactory : ToolWindowFactory, DumbAware {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
         Texts.locale = DynamicBundle.getLocale()
         val base = project.basePath ?: return
-        val cli = AhubCli({ AgentecaSettings.getInstance().ahubPath }, base, ideRunner)
+        val cli = AhubCli(
+            { ahubCommand(AgentecaSettings.getInstance().ahubPath, IncludedAhub::node) { IncludedAhub.script.toString() } },
+            base,
+            ideRunner,
+        )
         // The web interface needs the IDE's browser (JCEF); without it, the plain lists below remain.
         if (JBCefApp.isSupported()) {
             AgentecaWebUi(project, toolWindow, cli).install()

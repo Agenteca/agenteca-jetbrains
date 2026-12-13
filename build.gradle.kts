@@ -1,5 +1,8 @@
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import java.net.URI
+import java.security.MessageDigest
+import java.util.Base64
 
 plugins {
     id("java")
@@ -8,7 +11,7 @@ plugins {
 }
 
 group = "io.github.agenteca"
-version = "0.2.0"
+version = "0.2.1"
 
 repositories {
     mavenCentral()
@@ -64,3 +67,49 @@ intellijPlatform {
         }
     }
 }
+
+// ahub in one file, taken from the published @agenteca/cli package (version and integrity pinned in
+// gradle.properties): the plugin runs it with the Node.js of the machine, so its users install
+// nothing from npm. For development, -PahubBundle=<path to bundle/ahub.cjs> takes a local build.
+abstract class IncludedAhub : DefaultTask() {
+    @get:Input abstract val cliVersion: Property<String>
+    @get:Input abstract val integrity: Property<String>
+    @get:Optional @get:InputFile abstract val localBundle: RegularFileProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+    @get:Inject abstract val archives: ArchiveOperations
+    @get:Inject abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun include() {
+        val out = outputDir.get().asFile.resolve("ahub")
+        files.delete { delete(out) }
+        out.mkdirs()
+        if (localBundle.isPresent) {
+            val bundle = localBundle.get().asFile
+            bundle.copyTo(out.resolve("ahub.cjs"), overwrite = true)
+            File("${bundle.path}.LEGAL.txt").takeIf { it.exists() }?.copyTo(out.resolve("ahub.cjs.LEGAL.txt"), overwrite = true)
+            return
+        }
+        val version = cliVersion.get()
+        val bytes = URI("https://registry.npmjs.org/@agenteca/cli/-/cli-$version.tgz").toURL().openStream().use { it.readBytes() }
+        val digest = "sha512-" + Base64.getEncoder()
+            .encodeToString(MessageDigest.getInstance("SHA-512").digest(bytes))
+        check(digest == integrity.get()) { "@agenteca/cli $version: integrity $digest, expected ${integrity.get()} (gradle.properties)" }
+        val tgz = temporaryDir.resolve("cli.tgz").apply { writeBytes(bytes) }
+        files.copy {
+            from(archives.tarTree(archives.gzip(tgz))) { include("package/bundle/ahub.cjs", "package/bundle/ahub.cjs.LEGAL.txt") }
+            eachFile { path = name }
+            includeEmptyDirs = false
+            into(out)
+        }
+        check(out.resolve("ahub.cjs").exists()) { "@agenteca/cli $version has no bundle/ahub.cjs" }
+    }
+}
+
+val includedAhub = tasks.register<IncludedAhub>("includedAhub") {
+    cliVersion.set(providers.gradleProperty("ahubVersion"))
+    integrity.set(providers.gradleProperty("ahubIntegrity"))
+    localBundle.set(providers.gradleProperty("ahubBundle").map { layout.projectDirectory.file(it) })
+    outputDir.set(layout.buildDirectory.dir("generated/ahub"))
+}
+sourceSets.main { resources.srcDir(includedAhub) }

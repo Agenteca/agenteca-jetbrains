@@ -11,7 +11,7 @@ class AhubCliTest {
 
     private fun cli(vararg answers: String): AhubCli {
         val queue = ArrayDeque(answers.toList())
-        return AhubCli({ "/opt/ahub" }, "/projet", ProcessRunner { command, workDir ->
+        return AhubCli({ listOf("/opt/ahub") }, "/projet", ProcessRunner { command, workDir ->
             assertEquals("/projet", workDir)
             calls += command
             fixture(queue.removeFirst())
