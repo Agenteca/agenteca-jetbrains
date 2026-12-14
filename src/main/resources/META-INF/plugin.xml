@@ -15,7 +15,7 @@
     <depends>com.intellij.modules.platform</depends>
 
     <extensions defaultExtensionNs="com.intellij">
-        <toolWindow id="Agenteca" anchor="right" icon="AllIcons.Nodes.PpLib"
+        <toolWindow id="Agenteca" anchor="right" icon="/icons/agenteca.svg"
                     factoryClass="dev.agenteca.AgentecaToolWindowFactory"/>
         <applicationService serviceImplementation="dev.agenteca.AgentecaSettings"/>
         <applicationConfigurable parentId="tools" id="io.github.agenteca.settings" displayName="Agenteca"
