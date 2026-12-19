@@ -5,9 +5,12 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-19
+
 ### Changed
 
 - New Agenteca icon, the "network of agents" (an A made of linked nodes), for the plugin and its tool window.
+- The included `ahub` becomes 0.2.5: the page of a package of the Agenteca catalog opens in well under a second, read from the files the catalog indexed, with no clone.
 
 ## [0.2.3] - 2026-12-13
 
