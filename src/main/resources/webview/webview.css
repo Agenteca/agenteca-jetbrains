@@ -158,6 +158,16 @@ pre {
 .dot.zcode {
   background: var(--zcode);
 }
+.dot.all {
+  background: conic-gradient(var(--claude) 0 25%, var(--codex) 0 50%, var(--gemini) 0 75%, var(--qwen) 0);
+}
+.dots.all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8em;
+  opacity: 0.85;
+}
 .dots {
   display: inline-flex;
   gap: 3px;
@@ -498,9 +508,12 @@ button[disabled] {
   border-top: 1px solid var(--line);
 }
 .tools-choice {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px 14px;
+}
+.pill.more {
+  border-style: dashed;
 }
 @media (max-width: 560px) {
   .files {

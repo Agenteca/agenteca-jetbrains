@@ -23,12 +23,42 @@
     { id: "zcode", label: "ZCode" }
   ];
   var toolLabel = (id) => TOOLS.find((x) => x.id === id)?.label ?? id;
+  var MAIN_TOOLS = ["claude", "codex", "copilot", "cursor", "gemini"];
+  var allToolsOpen = false;
+  function toolPills(selected, toggle, redraw) {
+    const shown = allToolsOpen ? TOOLS : TOOLS.filter((tool) => MAIN_TOOLS.includes(tool.id) || selected.includes(tool.id));
+    const hidden = TOOLS.length - shown.length;
+    return h(
+      "div",
+      { class: "pills", role: "group", "aria-label": s.tools },
+      ...shown.map(
+        (tool) => h(
+          "button",
+          { class: "pill", "aria-pressed": String(selected.includes(tool.id)), onclick: () => toggle(tool.id) },
+          h("span", { class: `dot ${tool.id}` }),
+          tool.label
+        )
+      ),
+      allToolsOpen || hidden > 0 ? h(
+        "button",
+        {
+          class: "pill more",
+          "aria-expanded": String(allToolsOpen),
+          onclick: () => {
+            allToolsOpen = !allToolsOpen;
+            redraw();
+          }
+        },
+        allToolsOpen ? s.fewerTools : `${s.moreTools} (${hidden})`
+      ) : null
+    );
+  }
   function h(tag, props = {}, ...children) {
     const el = document.createElement(tag);
     for (const [k, v] of Object.entries(props)) {
       if (v === void 0 || v === false || v === null) continue;
       if (k === "class") el.className = String(v);
-      else if (k === "style") el.setAttribute("style", String(v));
+      else if (k === "style") el.style.cssText = String(v);
       else if (k.startsWith("on") && typeof v === "function")
         el.addEventListener(k.slice(2), v);
       else if (v === true) el.setAttribute(k, "");
@@ -61,7 +91,16 @@
       letters
     );
   }
-  var dots = (tools) => h("span", { class: "dots" }, ...tools.map((t) => h("span", { class: `dot ${t}`, title: toolLabel(t) })));
+  var dots = (tools) => TOOLS.every((tool) => tools.includes(tool.id)) ? h(
+    "span",
+    { class: "dots all", title: TOOLS.map((tool) => tool.label).join(", ") },
+    h("span", { class: "dot all" }),
+    format(s.everyTool, String(TOOLS.length))
+  ) : h(
+    "span",
+    { class: "dots" },
+    ...tools.map((t) => h("span", { class: `dot ${t}`, title: toolLabel(t) }))
+  );
   var sidebar;
   var typing;
   function actionButton(card) {
@@ -181,24 +220,13 @@
         );
       }
     });
-    const pills = h(
-      "div",
-      { class: "pills", role: "group", "aria-label": s.tools },
-      ...TOOLS.map(
-        (tool) => h(
-          "button",
-          {
-            class: "pill",
-            "aria-pressed": String(state.tools.includes(tool.id)),
-            onclick: () => {
-              const tools = state.tools.includes(tool.id) ? state.tools.filter((x) => x !== tool.id) : [...state.tools, tool.id];
-              vscode.postMessage({ type: "search", query: search.value, tools });
-            }
-          },
-          h("span", { class: `dot ${tool.id}` }),
-          tool.label
-        )
-      )
+    const pills = toolPills(
+      state.tools,
+      (id) => {
+        const tools = state.tools.includes(id) ? state.tools.filter((x) => x !== id) : [...state.tools, id];
+        vscode.postMessage({ type: "search", query: search.value, tools });
+      },
+      () => renderSidebar(state)
     );
     const tab = (id, label, count) => h(
       "button",
