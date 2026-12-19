@@ -36,7 +36,6 @@ import com.intellij.ui.jcef.JBCefApp
 import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
 import java.awt.Dimension
-import javax.swing.BoxLayout
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JList
@@ -252,7 +251,23 @@ private class PlanDialog(project: Project, title: String, private val intro: Str
 }
 
 private class ToolsDialog(project: Project) : DialogWrapper(project) {
-    private val boxes = listOf("claude" to "Claude Code", "codex" to "Codex", "copilot" to "GitHub Copilot", "cursor" to "Cursor", "opencode" to "OpenCode").map { (id, label) -> id to JBCheckBox(label) }
+    private val boxes = listOf(
+        "claude" to "Claude Code",
+        "codex" to "Codex",
+        "copilot" to "GitHub Copilot",
+        "cursor" to "Cursor",
+        "opencode" to "OpenCode",
+        "antigravity" to "Antigravity",
+        "codebuddy" to "CodeBuddy",
+        "deepseek" to "DeepSeek Harness",
+        "gemini" to "Gemini CLI",
+        "kimi" to "Kimi Code",
+        "mistral" to "Mistral Vibe",
+        "qoder" to "Qoder",
+        "qwen" to "Qwen Code",
+        "trae" to "TRAE",
+        "zcode" to "ZCode",
+    ).map { (id, label) -> id to JBCheckBox(label) }
 
     init {
         title = Texts.t("tools.title")
@@ -261,9 +276,9 @@ private class ToolsDialog(project: Project) : DialogWrapper(project) {
 
     fun selected(): List<String> = boxes.filter { it.second.isSelected }.map { it.first }
 
-    override fun createCenterPanel(): JComponent = JPanel().apply {
-        layout = BoxLayout(this, BoxLayout.Y_AXIS)
-        add(com.intellij.ui.components.JBLabel(Texts.t("tools.none")))
-        boxes.forEach { add(it.second) }
+    override fun createCenterPanel(): JComponent = JPanel(BorderLayout(0, JBUI.scale(8))).apply {
+        add(com.intellij.ui.components.JBLabel(Texts.t("tools.none")), BorderLayout.NORTH)
+        // Fifteen tools: two columns keep the dialog short.
+        add(JPanel(java.awt.GridLayout(0, 2, JBUI.scale(16), 0)).apply { boxes.forEach { add(it.second) } }, BorderLayout.CENTER)
     }
 }

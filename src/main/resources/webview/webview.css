@@ -14,6 +14,16 @@
   --copilot: #8250df;
   --cursor: #2d2d2d;
   --opencode: #2f6fd6;
+  --antigravity: #1a73e8;
+  --codebuddy: #0884a3;
+  --deepseek: #4d6bfe;
+  --gemini: #8e44ad;
+  --kimi: #be185d;
+  --mistral: #e8590c;
+  --qoder: #4d7c0f;
+  --qwen: #4338ca;
+  --trae: #dc2626;
+  --zcode: #a16207;
   --line: var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.35)));
   --muted: var(--vscode-descriptionForeground);
   --hover: var(--vscode-list-hoverBackground);
@@ -29,6 +39,16 @@ body.vscode-high-contrast {
   --danger: #ff8f9a;
   --cursor: #d0d0d0;
   --opencode: #7aa5f2;
+  --antigravity: #8ab4f8;
+  --codebuddy: #4cc4dd;
+  --deepseek: #93a8ff;
+  --gemini: #c39bd3;
+  --kimi: #f472b6;
+  --mistral: #ff9b5e;
+  --qoder: #9bc94f;
+  --qwen: #8b8cf8;
+  --trae: #f87171;
+  --zcode: #e3b341;
 }
 * {
   box-sizing: border-box;
@@ -107,6 +127,36 @@ pre {
 }
 .dot.opencode {
   background: var(--opencode);
+}
+.dot.antigravity {
+  background: var(--antigravity);
+}
+.dot.codebuddy {
+  background: var(--codebuddy);
+}
+.dot.deepseek {
+  background: var(--deepseek);
+}
+.dot.gemini {
+  background: var(--gemini);
+}
+.dot.kimi {
+  background: var(--kimi);
+}
+.dot.mistral {
+  background: var(--mistral);
+}
+.dot.qoder {
+  background: var(--qoder);
+}
+.dot.qwen {
+  background: var(--qwen);
+}
+.dot.trae {
+  background: var(--trae);
+}
+.dot.zcode {
+  background: var(--zcode);
 }
 .dots {
   display: inline-flex;

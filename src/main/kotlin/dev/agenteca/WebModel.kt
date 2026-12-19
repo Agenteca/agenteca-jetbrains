@@ -19,7 +19,9 @@ private fun JsonArray.strings(): List<String> = filter(JsonElement::isJsonPrimit
 private fun strings(values: List<String>) = JsonArray().apply { values.forEach(::add) }
 
 object WebModel {
-    private val toolIds = setOf("claude", "codex", "copilot", "cursor", "opencode")
+    private val toolIds = setOf(
+        "claude", "codex", "copilot", "cursor", "opencode", "antigravity", "codebuddy", "deepseek", "gemini", "kimi", "mistral", "qoder", "qwen", "trae", "zcode",
+    )
 
     private fun card(
         ref: String,

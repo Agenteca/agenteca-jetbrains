@@ -10,7 +10,17 @@
     { id: "codex", label: "Codex" },
     { id: "copilot", label: "Copilot" },
     { id: "cursor", label: "Cursor" },
-    { id: "opencode", label: "OpenCode" }
+    { id: "opencode", label: "OpenCode" },
+    { id: "antigravity", label: "Antigravity" },
+    { id: "codebuddy", label: "CodeBuddy" },
+    { id: "deepseek", label: "DeepSeek Harness" },
+    { id: "gemini", label: "Gemini CLI" },
+    { id: "kimi", label: "Kimi Code" },
+    { id: "mistral", label: "Mistral Vibe" },
+    { id: "qoder", label: "Qoder" },
+    { id: "qwen", label: "Qwen Code" },
+    { id: "trae", label: "TRAE" },
+    { id: "zcode", label: "ZCode" }
   ];
   var toolLabel = (id) => TOOLS.find((x) => x.id === id)?.label ?? id;
   function h(tag, props = {}, ...children) {
