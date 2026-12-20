@@ -118,20 +118,27 @@ object WebModel {
     fun usageLabel(tag: String): String = when (tag) {
         "agent-building" -> Texts.t("usage.agentBuilding")
         "audio" -> Texts.t("usage.audio")
+        "business" -> Texts.t("usage.business")
         "ci" -> Texts.t("usage.ci")
+        "cloud" -> Texts.t("usage.cloud")
         "code-review" -> Texts.t("usage.codeReview")
         "data" -> Texts.t("usage.data")
         "deploy" -> Texts.t("usage.deploy")
         "design" -> Texts.t("usage.design")
         "development" -> Texts.t("usage.development")
         "documents" -> Texts.t("usage.documents")
+        "finance" -> Texts.t("usage.finance")
         "git" -> Texts.t("usage.git")
+        "legal" -> Texts.t("usage.legal")
+        "marketing" -> Texts.t("usage.marketing")
         "mcp" -> Texts.t("usage.mcp")
+        "mobile" -> Texts.t("usage.mobile")
         "open-source" -> Texts.t("usage.openSource")
         "productivity" -> Texts.t("usage.productivity")
         "refactoring" -> Texts.t("usage.refactoring")
         "security" -> Texts.t("usage.security")
         "testing" -> Texts.t("usage.testing")
+        "web" -> Texts.t("usage.web")
         else -> tag.replace(Regex("[-_]+"), " ").trim().replaceFirstChar { it.uppercase() }
     }
 
