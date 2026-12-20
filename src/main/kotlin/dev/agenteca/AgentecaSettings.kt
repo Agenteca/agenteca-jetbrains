@@ -33,7 +33,7 @@ class AgentecaSettings : PersistentStateComponent<AgentecaSettings.State> {
 
     companion object {
         val SUPPORTED_TOOLS = listOf(
-            "claude", "codex", "copilot", "cursor", "opencode", "antigravity", "codebuddy", "deepseek", "gemini", "kimi", "mistral", "qoder", "qwen", "trae", "zcode",
+            "claude", "codex", "copilot", "cursor", "opencode", "antigravity", "codebuddy", "deepseek", "gemini", "junie", "kimi", "mistral", "qoder", "qwen", "trae", "zcode",
         )
         fun getInstance(): AgentecaSettings = service()
     }

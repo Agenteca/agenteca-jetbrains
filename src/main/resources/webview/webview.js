@@ -15,6 +15,7 @@
     { id: "codebuddy", label: "CodeBuddy" },
     { id: "deepseek", label: "DeepSeek Harness" },
     { id: "gemini", label: "Gemini CLI" },
+    { id: "junie", label: "Junie (JetBrains)" },
     { id: "kimi", label: "Kimi Code" },
     { id: "mistral", label: "Mistral Vibe" },
     { id: "qoder", label: "Qoder" },
@@ -381,9 +382,11 @@
     );
   }
   function chooseToolsBlock() {
-    const boxes = TOOLS.map(
-      (tool) => h("input", { type: "checkbox", value: tool.id, id: `tool-${tool.id}` })
-    );
+    const boxes = TOOLS.map((tool) => {
+      const box = h("input", { type: "checkbox", value: tool.id, id: `tool-${tool.id}` });
+      box.checked = boot.suggestedTools?.includes(tool.id) ?? false;
+      return box;
+    });
     return h(
       "section",
       { class: "plan" },

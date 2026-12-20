@@ -20,7 +20,7 @@ private fun strings(values: List<String>) = JsonArray().apply { values.forEach(:
 
 object WebModel {
     private val toolIds = setOf(
-        "claude", "codex", "copilot", "cursor", "opencode", "antigravity", "codebuddy", "deepseek", "gemini", "kimi", "mistral", "qoder", "qwen", "trae", "zcode",
+        "claude", "codex", "copilot", "cursor", "opencode", "antigravity", "codebuddy", "deepseek", "gemini", "junie", "kimi", "mistral", "qoder", "qwen", "trae", "zcode",
     )
 
     private fun card(

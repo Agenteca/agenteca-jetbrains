@@ -18,6 +18,7 @@
   --codebuddy: #0884a3;
   --deepseek: #4d6bfe;
   --gemini: #8e44ad;
+  --junie: #15803d;
   --kimi: #be185d;
   --mistral: #e8590c;
   --qoder: #4d7c0f;
@@ -43,6 +44,7 @@ body.vscode-high-contrast {
   --codebuddy: #4cc4dd;
   --deepseek: #93a8ff;
   --gemini: #c39bd3;
+  --junie: #4ade80;
   --kimi: #f472b6;
   --mistral: #ff9b5e;
   --qoder: #9bc94f;
@@ -139,6 +141,9 @@ pre {
 }
 .dot.gemini {
   background: var(--gemini);
+}
+.dot.junie {
+  background: var(--junie);
 }
 .dot.kimi {
   background: var(--kimi);

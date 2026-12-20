@@ -261,6 +261,7 @@ private class ToolsDialog(project: Project) : DialogWrapper(project) {
         "codebuddy" to "CodeBuddy",
         "deepseek" to "DeepSeek Harness",
         "gemini" to "Gemini CLI",
+        "junie" to "Junie (JetBrains)",
         "kimi" to "Kimi Code",
         "mistral" to "Mistral Vibe",
         "qoder" to "Qoder",

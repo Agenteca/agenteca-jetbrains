@@ -76,6 +76,8 @@ class WebPage(parent: Disposable, mode: String, private val onMessage: (JsonObje
         val boot = JsonObject().apply {
             addProperty("mode", mode)
             add("strings", WebModel.strings())
+            // In a JetBrains IDE, Junie is ticked in advance when no tool is detected in the project.
+            add("suggestedTools", JsonArray().apply { add("junie") })
         }.toString().replace("<", "\\u003c")
         // The page talks to the plugin through a JCEF query, under the name the shared script expects.
         val bridge = "window.acquireVsCodeApi=function(){return{postMessage:function(m){var request=JSON.stringify(m);${query.inject("request")}}}};"
