@@ -5,6 +5,10 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+### Changed
+
+- The vendor link of the plugin goes to https://agenteca.org.
+
 ## [0.4.0] - 2026-12-20
 
 ### Added

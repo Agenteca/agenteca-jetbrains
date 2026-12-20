@@ -2,7 +2,7 @@
     <!-- Permanent once published: io.github.agenteca is a namespace the project controls (github.com/Agenteca). -->
     <id>io.github.agenteca</id>
     <name>Agenteca</name>
-    <vendor url="https://github.com/agenteca" email="agenteca@proton.me">Agenteca</vendor>
+    <vendor url="https://agenteca.org" email="agenteca@proton.me">Agenteca</vendor>
     <description><![CDATA[
         Browse a catalog of AI agents, read what a package contains, install it and keep it up to date
         for Claude Code, Codex, GitHub Copilot, Cursor, OpenCode, Gemini CLI, Antigravity, Qwen Code, Kimi Code, Mistral Vibe and more.<br/><br/>
