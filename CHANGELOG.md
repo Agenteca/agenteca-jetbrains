@@ -5,6 +5,12 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-21
+
+### Fixed
+
+- The included `ahub` is 0.5.1: choosing the tools of an installation no longer removes the files of the other tools for the packages already installed; those keep their tools, and the choice is written in `apm.yml`.
+
 ### Changed
 
 - The vendor link of the plugin goes to https://agenteca.org.
