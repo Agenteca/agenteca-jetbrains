@@ -5,6 +5,10 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+### Fixed
+
+- A package with no hook and no MCP server is no longer said to "start no program": its scripts, if it has some, are run by the assistant for a task you give it, and the text now says so.
+
 ## [0.4.1] - 2026-12-21
 
 ### Fixed
