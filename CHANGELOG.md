@@ -5,9 +5,15 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-22
+
 ### Fixed
 
 - A package with no hook and no MCP server is no longer said to "start no program": its scripts, if it has some, are run by the assistant for a task you give it, and the text now says so.
+
+### Changed
+
+- The included `ahub` is 0.6.0: the search understands a need in plain words, in any language of the catalog, and agents and commands reach the tools that have none (DeepSeek Harness, TRAE, Kimi Code) as skills.
 
 ## [0.4.1] - 2026-12-21
 
