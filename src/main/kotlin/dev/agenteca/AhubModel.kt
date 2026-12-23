@@ -118,10 +118,11 @@ object AhubJson {
 
     fun catalog(data: JsonObject): List<PackageRow> = data.arr("results").objects().map { r ->
         val name = r.str("name") ?: ""
+        val title = r.str("title")?.takeIf { it.isNotBlank() }
         PackageRow(
             ref = "$name@${r.str("registry")}",
-            name = name,
-            detail = listOfNotNull(r.str("version"), r.arr("tools").strings().joinToString(", ").ifEmpty { null }).joinToString(" · "),
+            name = title ?: name,
+            detail = listOfNotNull(name.takeIf { title != null }, r.str("version"), r.arr("tools").strings().joinToString(", ").ifEmpty { null }).joinToString(" · "),
             tooltip = r.str("description") ?: Texts.t("row.noDescription"),
         )
     }

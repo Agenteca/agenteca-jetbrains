@@ -32,10 +32,12 @@ object WebModel {
         action: String,
         webUrl: String? = null,
         popularity: JsonObject? = null,
+        title: String? = null,
     ) =
         JsonObject().apply {
             addProperty("ref", ref)
             addProperty("name", name)
+            title?.let { addProperty("title", it) }
             addProperty("description", description)
             addProperty("meta", meta)
             add("tools", strings(tools.filter { it in toolIds }))
@@ -60,7 +62,22 @@ object WebModel {
             })
     }
 
-    fun installedCards(list: JsonObject): JsonArray = JsonArray().apply {
+    /** Identity ahub gives to a package once installed, from its source in a catalog. */
+    fun catalogIdentity(source: String): String {
+        val bare = source.substringBefore('#')
+        return (if (Regex("^[^/]*\\.[^/]*/").containsMatchIn(bare)) bare else "github.com/$bare").lowercase()
+    }
+
+    /** What a package does in a few words, from its catalog: shown first, its name stays in small print. */
+    private fun titleOf(o: JsonObject): String? = o.str("title")?.takeIf { it.isNotBlank() }
+
+    /** The clear names of a catalog, by identity of the package once installed. */
+    fun titles(catalog: JsonObject?): Map<String, String> =
+        catalog?.arr("results")?.objects().orEmpty()
+            .mapNotNull { r -> titleOf(r)?.let { title -> r.str("source")?.let { catalogIdentity(it) to title } } }
+            .toMap()
+
+    fun installedCards(list: JsonObject, titles: Map<String, String> = emptyMap()): JsonArray = JsonArray().apply {
         for (p in list.arr("packages").objects().filter { it.bool("direct") }) {
             val identity = p.str("identity") ?: ""
             add(
@@ -71,12 +88,13 @@ object WebModel {
                     meta = p.str("resolvedTag") ?: p.str("version") ?: p.str("commit")?.take(7) ?: "",
                     tools = p.arr("targets").strings(),
                     action = "remove",
+                    title = titles[identity.lowercase()],
                 ),
             )
         }
     }
 
-    fun updateCards(outdated: JsonObject): JsonArray = JsonArray().apply {
+    fun updateCards(outdated: JsonObject, titles: Map<String, String> = emptyMap()): JsonArray = JsonArray().apply {
         for (p in outdated.arr("packages").objects().filter { it.bool("outdated") }) {
             add(
                 card(
@@ -86,6 +104,7 @@ object WebModel {
                     meta = "${p.str("current")} → ${p.str("wanted")}",
                     tools = emptyList(),
                     action = "update",
+                    title = titles[(p.str("identity") ?: "").lowercase()],
                 ),
             )
         }
@@ -104,11 +123,13 @@ object WebModel {
                     ref = "$name@${r.str("registry")}",
                     name = name,
                     description = r.str("description") ?: Texts.t("row.noDescription"),
-                    meta = r.str("version") ?: "",
+                    // The name of a branch ("main") says nothing in the list.
+                    meta = r.str("version")?.takeIf { it.any(Char::isDigit) } ?: "",
                     tools = rTools,
                     action = if (name in installed) "installed" else "install",
                     webUrl = r.str("webUrl"),
                     popularity = popularity(r),
+                    title = titleOf(r),
                 ),
             )
         }
@@ -201,6 +222,7 @@ object WebModel {
         return JsonObject().apply {
             addProperty("ref", ref)
             addProperty("name", info.str("name") ?: ref)
+            titleOf(info)?.let { addProperty("title", it) }
             info.str("version")?.let { addProperty("version", it) }
             info.str("description")?.let { addProperty("description", it) }
             info.str("license")?.let { addProperty("license", it) }

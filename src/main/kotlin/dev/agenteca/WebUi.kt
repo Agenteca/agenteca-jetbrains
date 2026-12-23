@@ -117,6 +117,9 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
     private var usages = JsonArray()
     private var lastSearch: JsonObject? = null
     private var lastList: JsonObject? = null
+
+    /** Clear names of the whole catalog, read at the start: those of the installed packages come from it. */
+    private var titles: Map<String, String> = emptyMap()
     private var loading = true
     private var error: String? = null
     private var catalog = JsonArray()
@@ -156,9 +159,10 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             val failure = listOf(list, outdated, search).mapNotNull { it.exceptionOrNull() }
                 .firstOrNull { it !is AhubException || it.code != "NOT_FOUND" }
             error = failure?.let(::errorText)
-            installed = list.getOrNull()?.let(WebModel::installedCards) ?: JsonArray()
-            updates = outdated.getOrNull()?.let(WebModel::updateCards) ?: JsonArray()
             lastSearch = search.getOrNull()
+            if (q.isBlank() && lastSearch != null) titles = WebModel.titles(lastSearch)
+            installed = list.getOrNull()?.let { WebModel.installedCards(it, titles) } ?: JsonArray()
+            updates = outdated.getOrNull()?.let { WebModel.updateCards(it, titles) } ?: JsonArray()
             lastList = list.getOrNull()
             usages = WebModel.usages(lastSearch)
             if (usages.none { it.asJsonObject.get("tag")?.asString == usage }) usage = null
@@ -193,7 +197,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             "open", "act" -> {
                 val ref = m.get("ref")?.asString ?: return
                 val c = card(ref)
-                open(ref, c?.get("name")?.asString ?: ref, c?.get("webUrl")?.asString, m.get("action")?.asString)
+                open(ref, (c?.get("title") ?: c?.get("name"))?.asString ?: ref, c?.get("webUrl")?.asString, m.get("action")?.asString)
             }
             "updateAll" -> open(ALL_PACKAGES, Texts.t("title.updateAll"), null, "update")
             "openWeb" -> m.get("url")?.asString?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let(BrowserUtil::browse)

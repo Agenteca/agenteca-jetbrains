@@ -43,6 +43,33 @@ class WebModelTest {
     }
 
     @Test
+    fun `packages carry the clear name of the catalog, installed or not`() {
+        val search = com.google.gson.JsonParser.parseString(
+            """{"results":[
+              {"name":"docx","title":"Edit Word documents","registry":"agenteca","source":"Anthropics/skills/skills/docx#main","version":"main"},
+              {"name":"b","title":" ","registry":"agenteca","source":"gitlab.com/x/b","version":"1.0.0"}
+            ]}""",
+        ).asJsonObject
+        val cards = WebModel.catalogCards(search, null, emptyList()).map { it.asJsonObject }
+        assertEquals("Edit Word documents", cards[0].get("title").asString)
+        assertEquals("docx", cards[0].get("name").asString)
+        assertEquals("", cards[0].get("meta").asString)
+        assertFalse(cards[1].has("title"))
+        assertEquals("1.0.0", cards[1].get("meta").asString)
+        val titles = WebModel.titles(search)
+        assertEquals(mapOf("github.com/anthropics/skills/skills/docx" to "Edit Word documents"), titles)
+        val list = com.google.gson.JsonParser.parseString(
+            """{"packages":[{"identity":"github.com/anthropics/skills/skills/docx","name":"docx","direct":true,"outdated":true}]}""",
+        ).asJsonObject
+        assertEquals("Edit Word documents", WebModel.installedCards(list, titles)[0].asJsonObject.get("title").asString)
+        assertEquals("Edit Word documents", WebModel.updateCards(list, titles)[0].asJsonObject.get("title").asString)
+        val row = AhubJson.catalog(search)[0]
+        assertEquals("Edit Word documents", row.name)
+        assertTrue(row.detail.startsWith("docx"))
+        assertEquals("docx@agenteca", row.ref)
+    }
+
+    @Test
     fun `installed and update cards`() {
         val installed = WebModel.installedCards(data("list"))
         assertTrue(installed.size() > 0)

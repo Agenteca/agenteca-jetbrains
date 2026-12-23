@@ -166,13 +166,13 @@
         h(
           "span",
           { class: "body" },
-          h("b", {}, card.name),
+          h("b", {}, card.title ?? card.name),
           h("span", { class: "desc" }, card.description),
           h(
             "span",
             { class: "meta" },
             card.tools.length > 0 && dots(card.tools),
-            card.meta,
+            [card.title && card.name, card.meta].filter(Boolean).join(" \xB7 "),
             ...popularity(card)
           )
         ),
@@ -427,8 +427,12 @@
       h(
         "div",
         {},
-        h("h1", {}, pkg.name),
-        h("p", { class: "muted" }, [pkg.version, pkg.license].filter(Boolean).join(" \xB7 ")),
+        h("h1", {}, pkg.title ?? pkg.name),
+        h(
+          "p",
+          { class: "muted" },
+          [pkg.title && pkg.name, pkg.version, pkg.license].filter(Boolean).join(" \xB7 ")
+        ),
         !state.plan && !state.chooseTools && h(
           "div",
           { class: "actions" },
