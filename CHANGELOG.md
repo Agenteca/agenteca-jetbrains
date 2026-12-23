@@ -5,6 +5,14 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
+### Changed
+
+- Packages are shown by what they do (« Create and edit Word documents »), in your language, as on the catalog site; their technical name (`docx`) stays in small print.
+- The name of a branch (`main`) is no longer shown as a version in the catalog list.
+- The included `ahub` is 0.7.0.
+
 ## [0.4.2] - 2026-12-22
 
 ### Fixed
