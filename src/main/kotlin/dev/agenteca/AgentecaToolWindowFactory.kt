@@ -186,7 +186,7 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
     }
 
     /** Plan → reading → agreement → application of the exact plan. */
-    private fun change(kind: ChangeKind, packages: List<String>, title: String, tools: List<String> = AgentecaSettings.getInstance().tools, overwrite: List<String> = emptyList()) {
+    private fun change(kind: ChangeKind, packages: List<String>, title: String, tools: List<String> = kind.tools(null, AgentecaSettings.getInstance().tools), overwrite: List<String> = emptyList()) {
         background(Texts.t("progress.planning", title), {
             try {
                 cli.plan(kind, packages, tools, overwrite)

@@ -31,6 +31,16 @@ class AhubCliTest {
     }
 
     @Test
+    fun `uses the tools of the settings only to install`() {
+        val settings = listOf("claude")
+        assertEquals(settings, ChangeKind.ADD.tools(null, settings))
+        // With an update, they would take the package out of the other tools.
+        assertEquals(emptyList<String>(), ChangeKind.UPDATE.tools(null, settings))
+        assertEquals(emptyList<String>(), ChangeKind.REMOVE.tools(null, settings))
+        assertEquals(listOf("cursor"), ChangeKind.UPDATE.tools(listOf("cursor"), settings))
+    }
+
+    @Test
     fun `exposes no way to override the scan`() {
         val cli = cli("plan-blocked")
         cli.plan(ChangeKind.ADD, listOf("./bad"))

@@ -234,7 +234,9 @@ class PackageController(
     private val page = WebPage(parent, "panel", ::receive)
     private val state = JsonObject().apply { addProperty("title", title) }
     private var kind = ChangeKind.ADD
-    private var tools: List<String> = AgentecaSettings.getInstance().tools
+
+    /** The tools picked for the current action; null when none was asked. */
+    private var picked: List<String>? = null
     private var overwrite: List<String> = emptyList()
     private var pendingAction: String? = null
 
@@ -300,15 +302,19 @@ class PackageController(
         }
     }
 
+    private fun tools() = kind.tools(picked, AgentecaSettings.getInstance().tools)
+
     fun start(action: String, chosen: List<String>? = null) {
-        kind = when (action) {
+        val asked = when (action) {
             "update" -> ChangeKind.UPDATE
             "remove" -> ChangeKind.REMOVE
             else -> ChangeKind.ADD
         }
-        if (chosen != null) tools = chosen
+        // The tools picked for an installation are not those of a later update.
+        if (chosen != null || asked != kind) picked = chosen
+        kind = asked
         set("busy" to Texts.t("progress.planning", title), "error" to null, "done" to null, "chooseTools" to null)
-        offUi({ cli.planData(kind, packages(), tools, overwrite) }) { outcome ->
+        offUi({ cli.planData(kind, packages(), tools(), overwrite) }) { outcome ->
             outcome.onSuccess { plan -> set("busy" to null, "plan" to WebModel.planView(kind.command, plan)) }
                 .onFailure { e ->
                     if (e is AhubException && e.code == "NO_TARGET") set("busy" to null, "plan" to null, "chooseTools" to true)
@@ -321,7 +327,7 @@ class PackageController(
         val plan = state.getAsJsonObject("plan") ?: return
         if (plan.get("planHash")?.asString != planHash || plan.getAsJsonObject("scan")?.get("blocked")?.asBoolean == true) return
         set("busy" to Texts.t("progress.title", title))
-        offUi({ cli.applyData(kind, packages(), planHash, tools, overwrite) }) { outcome ->
+        offUi({ cli.applyData(kind, packages(), planHash, tools(), overwrite) }) { outcome ->
             outcome.onSuccess { applied ->
                 overwrite = emptyList()
                 applied.notices.forEach(::notify)

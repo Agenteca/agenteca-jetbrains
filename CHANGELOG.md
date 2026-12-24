@@ -5,6 +5,12 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-24
+
+### Fixed
+
+- With target tools in the settings, updating or removing a package no longer takes it out of the other tools: the setting is used only to install.
+
 ## [0.6.1] - 2026-12-24
 
 ### Fixed

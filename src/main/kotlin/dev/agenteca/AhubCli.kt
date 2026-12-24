@@ -7,7 +7,17 @@ fun interface ProcessRunner {
     fun run(command: List<String>, workDir: String): String
 }
 
-enum class ChangeKind(val command: String) { ADD("add"), UPDATE("update"), REMOVE("remove") }
+enum class ChangeKind(val command: String) {
+    ADD("add"), UPDATE("update"), REMOVE("remove");
+
+    /**
+     * The tools to give to ahub: those the user [picked] for this action, otherwise those of the
+     * settings ([preferred]) for an installation. `--tool` is the complete list of the tools of a
+     * package: with an update, the settings would take the package out of the others.
+     */
+    fun tools(picked: List<String>?, preferred: List<String>): List<String> =
+        picked ?: if (this == ADD) preferred else emptyList()
+}
 
 /**
  * Gateway to the ahub CLI. No installation logic here: the plugin
