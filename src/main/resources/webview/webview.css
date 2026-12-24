@@ -329,6 +329,13 @@ button[disabled] {
   background: var(--hover);
   border-color: var(--line);
 }
+button.item {
+  width: 100%;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
 .item .body {
   min-width: 0;
   display: grid;
@@ -543,4 +550,68 @@ button[disabled] {
 .usages .pill:not([aria-pressed='true']) .count {
   background: var(--code-bg);
   color: inherit;
+}
+
+/* --- Plan in plain sentences ---------------------------------------------- */
+
+.says {
+  margin: 10px 0;
+  padding-left: 18px;
+}
+.says li {
+  margin: 4px 0;
+}
+.findings .where {
+  display: block;
+  background: none;
+  padding: 0;
+  color: var(--muted);
+}
+.plan details {
+  margin-top: 12px;
+}
+.plan summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+/* --- Pack: its packages, to tick ------------------------------------------- */
+
+.ticks {
+  list-style: none;
+  margin: 12px 0 16px;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.ticks li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.ticks input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.ticks label {
+  display: grid;
+  gap: 2px;
+  cursor: pointer;
+}
+.ticks input:disabled + label {
+  cursor: default;
+}
+.ticks b {
+  overflow-wrap: anywhere;
+}
+.ticks .desc {
+  color: var(--muted);
+}
+.ticks .note {
+  color: var(--ok);
 }

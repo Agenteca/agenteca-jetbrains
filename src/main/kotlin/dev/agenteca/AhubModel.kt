@@ -185,7 +185,7 @@ object AhubJson {
         lines += ""
         val findings = scan.arr("findings").objects()
         lines += if (findings.isEmpty()) Texts.t("scan.ok") else if (scan.bool("blocked")) Texts.t("scan.blocked") else Texts.t("scan.toCheck", findings.size)
-        for (f in findings) lines += "  [${f.str("severity")}] ${f.str("ruleId")} ${f.str("path")}:${f.int("line")} — ${f.str("message")}"
+        for (f in findings) lines += "  ${f.str("message")} (${f.str("path")}:${f.int("line")})"
         for (f in data.arr("files").objects()) {
             lines += ""
             lines += Texts.t("file.header", f.str("path"), f.int("size"))
@@ -220,8 +220,8 @@ object PlanText {
             lines += listOf("", Texts.t("plan.executables"))
             lines += plan.executables.map { "  ${if (it.kind == "hook") "hook" else Texts.t("label.mcpServer")} ${it.name} [${it.target}, ${it.detail}]: ${it.command}" }
         }
-        lines += listOf("", Texts.t("plan.scan", plan.critical, plan.warning))
-        lines += plan.findings.map { "  [${it.severity}] ${it.ruleId} ${it.path}:${it.line} — ${it.message}" }
+        lines += listOf("", if (plan.scanBlocked) Texts.t("scan.blocked") else if (plan.findings.isEmpty()) Texts.t("scan.ok") else Texts.t("scan.toCheck", plan.findings.size))
+        lines += plan.findings.map { "  ${it.message} (${it.path}:${it.line})" }
         return lines.joinToString("\n")
     }
 }

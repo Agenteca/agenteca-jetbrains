@@ -135,6 +135,41 @@ object WebModel {
         }
     }
 
+    /** The packs of the catalogs, as lines of the list. */
+    fun packCards(packs: JsonObject?): JsonArray = JsonArray().apply {
+        for (p in packs?.arr("packs")?.objects().orEmpty()) {
+            val name = p.str("name") ?: continue
+            add(
+                JsonObject().apply {
+                    addProperty("ref", "$name@${p.str("registry")}")
+                    addProperty("name", name)
+                    addProperty("title", titleOf(p) ?: name)
+                    addProperty("description", p.str("description") ?: "")
+                    addProperty("count", p.int("count"))
+                },
+            )
+        }
+    }
+
+    /** The packages of a pack, those already installed marked as such. */
+    fun packView(pack: JsonObject, list: JsonObject?): JsonObject = JsonObject().apply {
+        pack.str("description")?.let { addProperty("description", it) }
+        pack.str("webUrl")?.takeIf { Regex("^https?://").containsMatchIn(it) }?.let { addProperty("webUrl", it) }
+        val cards = catalogCards(JsonObject().apply { add("results", pack.arr("packages")) }, list, emptyList())
+        add(
+            "items",
+            JsonArray().apply {
+                for (c in cards.objects())
+                    add(
+                        JsonObject().apply {
+                            for (key in listOf("ref", "name", "title", "description")) c.str(key)?.let { addProperty(key, it) }
+                            addProperty("installed", c.str("action") == "installed")
+                        },
+                    )
+            },
+        )
+    }
+
     /** Readable name of a use (tag): those of the official catalog are translated, any other is shown as written. */
     fun usageLabel(tag: String): String = when (tag) {
         "agent-building" -> Texts.t("usage.agentBuilding")
@@ -275,7 +310,8 @@ object WebModel {
             add("write", JsonArray().apply { parsed.files.forEach { f -> add(JsonObject().apply { addProperty("path", f.path); addProperty("action", f.action) }) } })
             add("remove", JsonArray().apply { parsed.removals.forEach { f -> add(JsonObject().apply { addProperty("path", f.path); addProperty("conflict", f.action == "conflict") }) } })
             add("config", JsonArray().apply { parsed.configs.forEach { c -> add(JsonObject().apply { addProperty("path", c.path); addProperty("changes", c.changes.joinToString(", ")) }) } })
-            add("runs", JsonArray().apply { parsed.executables.forEach { e -> add(run(if (e.kind == "hook") "hook" else "mcp", e.name, "${e.command} (${e.target}, ${e.detail})")) } })
+            add("runs", JsonArray().apply { // Once each, without the servers left with no command and no address: they start and reach nothing.
+                parsed.executables.filter { it.command.isNotBlank() }.map { e -> run(if (e.kind == "hook") "hook" else "mcp", e.name, "${e.command} (${e.target}, ${e.detail})") }.distinct().forEach(::add) })
             add("scan", scan(plan.obj("scan")))
             add("conflicts", strings(parsed.conflicts))
             addProperty("empty", !parsed.hasChanges)
@@ -287,6 +323,10 @@ object WebModel {
         mapOf(
             "search" to Texts.t("web.search"),
             "explore" to Texts.t("web.explore"),
+            "packsTab" to Texts.t("web.packsTab"),
+            "noPack" to Texts.t("web.noPack"),
+            "packText" to Texts.t("web.packText"),
+            "packSize" to Texts.t("web.packSize"),
             "installedTab" to Texts.t("tab.installed"),
             "updatesTab" to Texts.t("tab.updates"),
             "install" to Texts.t("action.install"),
@@ -312,20 +352,27 @@ object WebModel {
             "whatRuns" to Texts.t("web.whatRuns"),
             "nothingRuns" to Texts.t("web.nothingRuns"),
             "nothingToReport" to Texts.t("web.nothingToReport"),
-            "critical" to Texts.t("web.critical"),
-            "warnings" to Texts.t("web.warnings"),
+            "unusual" to Texts.t("web.unusual"),
             "blocked" to Texts.t("web.blocked"),
             "source" to Texts.t("web.source"),
             "license" to Texts.t("web.license"),
             "revision" to Texts.t("web.revision"),
-            "planTitle" to Texts.t("web.planTitle"),
+            "beforeInstall" to Texts.t("web.beforeInstall"),
+            "beforeUpdate" to Texts.t("web.beforeUpdate"),
+            "beforeRemove" to Texts.t("web.beforeRemove"),
+            "installNow" to Texts.t("web.installNow"),
+            "updateNow" to Texts.t("web.updateNow"),
+            "removeNow" to Texts.t("web.removeNow"),
             "planFor" to Texts.t("web.planFor"),
+            "writes" to Texts.t("web.writes"),
+            "deletes" to Texts.t("web.deletes"),
+            "programs" to Texts.t("web.programs"),
+            "services" to Texts.t("web.services"),
+            "everyFile" to Texts.t("web.everyFile"),
             "planWrite" to Texts.t("web.planWrite"),
             "planRemove" to Texts.t("web.planRemove"),
             "planConfig" to Texts.t("web.planConfig"),
-            "planRuns" to Texts.t("web.planRuns"),
             "noScript" to Texts.t("web.noScript"),
-            "apply" to Texts.t("plan.apply"),
             "cancel" to Texts.t("conflicts.cancel"),
             "conflicts" to Texts.t("web.conflicts"),
             "overwrite" to Texts.t("conflicts.overwrite"),

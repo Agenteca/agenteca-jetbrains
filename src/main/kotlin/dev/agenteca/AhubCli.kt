@@ -34,6 +34,11 @@ class AhubCli(private val command: () -> List<String>, private val workDir: Stri
     fun outdatedData(): JsonObject = data(listOf("outdated"))
     fun searchData(query: String): JsonObject = data(listOf("search") + query.split(" ").filter(String::isNotBlank))
     fun infoData(ref: String): JsonObject = data(listOf("info", ref, "--files"))
+    /** The packs of the catalogs: ready-made sets of packages for a job. */
+    fun packsData(): JsonObject = data(listOf("packs"))
+    /** One pack, `name@registry`, with its packages. */
+    fun packData(ref: String): JsonObject =
+        data(listOf("packs", ref.substringBefore('@')) + ref.substringAfter('@', "").let { if (it.isEmpty()) emptyList() else listOf("--registry", it) })
     fun planData(kind: ChangeKind, packages: List<String>, tools: List<String>, overwrite: List<String>): JsonObject =
         data(listOf(kind.command) + packages + "--dry-run" + changeArgs(tools, overwrite))
     fun applyData(kind: ChangeKind, packages: List<String>, planHash: String, tools: List<String>, overwrite: List<String>): Applied {

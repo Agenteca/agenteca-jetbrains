@@ -5,6 +5,17 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
+### Added
+
+- **Packs**: a new tab lists the ready-made sets of packages of the catalog (marketing, human resources, legal…). Opening one shows its packages, ticked; untick what you do not want, then install them all with one plan.
+
+### Changed
+
+- Everything about security is said in plain words: what the check noticed, what a package can start, what is added to your project. The exact commands and the list of files are one click away in the plan.
+- The included `ahub` is 0.8.0.
+
 ## [0.5.0] - 2026-12-23
 
 ### Changed

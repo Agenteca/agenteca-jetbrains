@@ -97,6 +97,27 @@ class WebModelTest {
     }
 
     @Test
+    fun `packs and their packages`() {
+        val packs = com.google.gson.JsonParser.parseString(
+            """{"packs":[{"name":"writing","title":"Writing","description":"Write better.","registry":"agenteca","count":2,
+              "webUrl":"https://agenteca.example/collections/writing","packages":[
+              {"name":"demo","registry":"agenteca","source":"acme/demo","description":"A demo"},
+              {"name":"pdf","title":"Read PDF files","registry":"agenteca","source":"a/pdf","description":"PDF"}]}],"failures":[]}""",
+        ).asJsonObject
+        val card = WebModel.packCards(packs)[0].asJsonObject
+        assertEquals("writing@agenteca", card.get("ref").asString)
+        assertEquals(2, card.get("count").asInt)
+        assertEquals("an older ahub has no packs", 0, WebModel.packCards(null).size())
+        val list = com.google.gson.JsonParser.parseString("""{"packages":[{"name":"demo","direct":true}]}""").asJsonObject
+        val view = WebModel.packView(packs.getAsJsonArray("packs")[0].asJsonObject, list)
+        assertEquals("https://agenteca.example/collections/writing", view.get("webUrl").asString)
+        val items = view.getAsJsonArray("items").map { it.asJsonObject }
+        assertEquals(listOf("demo@agenteca", "pdf@agenteca"), items.map { it.get("ref").asString })
+        assertEquals(listOf(true, false), items.map { it.get("installed").asBoolean })
+        assertEquals("Read PDF files", items[1].get("title").asString)
+    }
+
+    @Test
     fun `every text of the web interface exists`() {
         val strings = WebModel.strings()
         for ((key, value) in strings.entrySet()) assertFalse(key, value.asString.isBlank() || value.asString.startsWith("web."))

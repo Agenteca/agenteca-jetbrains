@@ -86,7 +86,7 @@ class AhubContractTest {
         assertTrue(text.contains(".mcp.json: + mcpServers.tracker"))
         assertTrue(text.contains("hook notify [claude, Stop]: echo fin"))
         assertTrue(text.contains("MCP server tracker [claude, stdio]: npx -y @example/tracker"))
-        assertTrue(text.contains("SECURITY SCAN: 0 critical, 0 warning(s)"))
+        assertTrue(text.contains("SECURITY: our check found nothing suspicious"))
     }
 
     @Test
@@ -95,7 +95,7 @@ class AhubContractTest {
         assertTrue(plan.scanBlocked)
         assertEquals(1, plan.critical)
         assertEquals("AHUB-U001", plan.findings.single().ruleId)
-        assertTrue(PlanText.full(plan).contains("[critical] AHUB-U001"))
+        assertTrue(PlanText.full(plan).contains("SECURITY: we found a serious problem"))
     }
 
     @Test
@@ -119,7 +119,7 @@ class AhubContractTest {
         assertTrue(text.contains("Skills: hello"))
         assertTrue(text.contains("Hooks (commands run automatically): notify"))
         assertTrue(text.contains("MCP server tracker: npx -y @example/tracker"))
-        assertTrue(text.contains("SECURITY CHECK: nothing to report"))
+        assertTrue(text.contains("SECURITY: our check found nothing suspicious"))
         assertTrue(text.contains("Bonjour."))
     }
 }

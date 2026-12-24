@@ -83,7 +83,7 @@ class WebPage(parent: Disposable, mode: String, private val onMessage: (JsonObje
         val bridge = "window.acquireVsCodeApi=function(){return{postMessage:function(m){var request=JSON.stringify(m);${query.inject("request")}}}};"
         val script = resource("webview.js").replace("</script", "<\\/script")
         val dark = if (JBColor.isBright()) "vscode-light" else "vscode-dark"
-        return """<!doctype html><html><head><meta charset="utf-8">
+        return """<!doctype html><html lang="${Texts.ahubLanguage}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <style>${resource("webview.css")}</style><style>${themeCss()}</style></head>
 <body class="$dark mode-$mode"><div id="app"></div>
@@ -123,6 +123,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
     private var loading = true
     private var error: String? = null
     private var catalog = JsonArray()
+    private var packs = JsonArray()
     private var installed = JsonArray()
     private var updates = JsonArray()
     private var warnings = JsonArray()
@@ -140,6 +141,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             addProperty("loading", loading)
             error?.let { addProperty("error", it) }
             add("catalog", catalog)
+            add("packs", packs)
             add("installed", installed)
             add("updates", updates)
             add("warnings", warnings)
@@ -153,9 +155,12 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
         post()
         val q = query
         val t = tools
-        offUi({ Triple(runCatching { cli.listData() }, runCatching { cli.outdatedData() }, runCatching { cli.searchData(q) }) }) { outcome ->
+        // The packs come last and may fail alone: the rest works without them.
+        offUi({ Triple(runCatching { cli.listData() }, runCatching { cli.outdatedData() }, runCatching { cli.searchData(q) }) to runCatching { cli.packsData() }.getOrNull() }) { outcome ->
             if (id != loadId) return@offUi
-            val (list, outdated, search) = outcome.getOrThrow()
+            val (read, packsRead) = outcome.getOrThrow()
+            val (list, outdated, search) = read
+            packs = WebModel.packCards(packsRead)
             val failure = listOf(list, outdated, search).mapNotNull { it.exceptionOrNull() }
                 .firstOrNull { it !is AhubException || it.code != "NOT_FOUND" }
             error = failure?.let(::errorText)
@@ -199,6 +204,11 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
                 val c = card(ref)
                 open(ref, (c?.get("title") ?: c?.get("name"))?.asString ?: ref, c?.get("webUrl")?.asString, m.get("action")?.asString)
             }
+            "openPack" -> {
+                val ref = m.get("ref")?.asString ?: return
+                val title = packs.map { it.asJsonObject }.firstOrNull { it.get("ref")?.asString == ref }?.get("title")?.asString
+                open(PACK + ref, title ?: ref, null, null)
+            }
             "updateAll" -> open(ALL_PACKAGES, Texts.t("title.updateAll"), null, "update")
             "openWeb" -> m.get("url")?.asString?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let(BrowserUtil::browse)
         }
@@ -206,10 +216,13 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
 
     companion object {
         const val ALL_PACKAGES = "*"
+
+        /** Start of the reference of a pack, among those of the packages. */
+        const val PACK = "pack:"
     }
 }
 
-/** One package: its content, then the plan of a change, applied only after approval of that exact plan. */
+/** One package (or one pack: several packages, ticked): its content, then the plan of a change, applied only after approval of that exact plan. */
 class PackageController(
     parent: Disposable,
     private val cli: AhubCli,
@@ -224,6 +237,9 @@ class PackageController(
     private var tools: List<String> = AgentecaSettings.getInstance().tools
     private var overwrite: List<String> = emptyList()
     private var pendingAction: String? = null
+
+    /** In a pack, the packages left ticked. */
+    private var chosen: List<String> = emptyList()
 
     val component: JComponent get() = page.component
 
@@ -242,6 +258,7 @@ class PackageController(
     fun open(action: String?) {
         pendingAction = action
         if (ref == SidebarController.ALL_PACKAGES) return
+        if (ref.startsWith(SidebarController.PACK)) return openPack()
         set("busy" to Texts.t("progress.readingPackage", title))
         offUi({ Pair(cli.infoData(ref), runCatching { cli.listData() }.getOrNull()) }) { outcome ->
             outcome.onSuccess { (info, list) ->
@@ -255,7 +272,21 @@ class PackageController(
         }
     }
 
-    private fun packages(): List<String> = if (ref == SidebarController.ALL_PACKAGES) emptyList() else listOf(ref)
+    private fun openPack() {
+        set("busy" to Texts.t("progress.readingPackage", title))
+        offUi({ Pair(cli.packData(ref.removePrefix(SidebarController.PACK)), runCatching { cli.listData() }.getOrNull()) }) { outcome ->
+            outcome.onSuccess { (data, list) ->
+                val pack = data.getAsJsonArray("packs")?.firstOrNull()?.asJsonObject
+                set("busy" to null, "error" to null, "pack" to pack?.let { WebModel.packView(it, list) })
+            }.onFailure { e -> set("busy" to null, "error" to errorText(e)) }
+        }
+    }
+
+    private fun packages(): List<String> = when {
+        ref.startsWith(SidebarController.PACK) -> chosen
+        ref == SidebarController.ALL_PACKAGES -> emptyList()
+        else -> listOf(ref)
+    }
 
     fun start(action: String, chosen: List<String>? = null) {
         kind = when (action) {
@@ -285,6 +316,7 @@ class PackageController(
                 applied.notices.forEach(::notify)
                 state.getAsJsonObject("pkg")?.addProperty("installed", kind != ChangeKind.REMOVE)
                 set("busy" to null, "plan" to null, "done" to Texts.t("done.message", result.written, result.removed))
+                if (state.has("pack")) openPack()
                 onChanged()
             }.onFailure { e -> set("busy" to null, "error" to errorText(e)) }
         }
@@ -307,7 +339,14 @@ class PackageController(
                 pendingAction?.let { start(it) }
                 pendingAction = null
             }
-            "plan" -> start(m.get("action")?.asString ?: "install", m.getAsJsonArray("tools")?.map { it.asString })
+            "plan" -> {
+                val pack = state.getAsJsonObject("pack")
+                // Only packages of the pack that is shown.
+                val known = pack?.getAsJsonArray("items")?.map { it.asJsonObject.get("ref").asString }.orEmpty()
+                m.getAsJsonArray("refs")?.let { refs -> chosen = refs.map { it.asString }.filter { it in known } }
+                if (pack == null || chosen.isNotEmpty())
+                    start(m.get("action")?.asString ?: "install", m.getAsJsonArray("tools")?.map { it.asString })
+            }
             "apply" -> m.get("planHash")?.asString?.let(::apply)
             "overwrite" -> {
                 // Agreement to lose these files changes the plan: it is computed again and shown.

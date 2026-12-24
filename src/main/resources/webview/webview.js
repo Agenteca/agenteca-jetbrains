@@ -117,6 +117,11 @@
     return h("span", { class: "mini ok" }, `\u2713 ${s.installed}`);
   }
   var format = (message, ...args) => message.replace(/\{(\d+)\}/g, (_, i) => args[Number(i)] ?? "");
+  function plural(message, n) {
+    const [one, other = one] = message.split("|");
+    const rules = new Intl.PluralRules(document.documentElement.lang || "en");
+    return format(rules.select(n) === "one" ? one : other, String(n));
+  }
   function popularity(card) {
     const lang = document.documentElement.lang || "en";
     const compact = new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 1 });
@@ -180,6 +185,26 @@
       )
     );
   }
+  var packItem = (pack) => h(
+    "li",
+    {},
+    h(
+      "button",
+      {
+        class: "item",
+        title: pack.description,
+        onclick: () => vscode.postMessage({ type: "openPack", ref: pack.ref })
+      },
+      icon(pack.name),
+      h(
+        "span",
+        { class: "body" },
+        h("b", {}, pack.title),
+        h("span", { class: "desc" }, pack.description),
+        h("span", { class: "meta" }, plural(s.packSize, pack.count))
+      )
+    )
+  );
   function usageChips(state) {
     return h(
       "div",
@@ -239,8 +264,18 @@
       label,
       count ? h("span", { class: "count" }, String(count)) : null
     );
-    const list = state.tab === "catalog" ? state.catalog : state.tab === "installed" ? state.installed : state.updates;
-    const empty = state.tab === "catalog" ? s.noResult : state.tab === "installed" ? s.nothingInstalled : s.upToDate;
+    const list = {
+      catalog: () => state.catalog.map(cardItem),
+      packs: () => state.packs.map(packItem),
+      installed: () => state.installed.map(cardItem),
+      updates: () => state.updates.map(cardItem)
+    }[state.tab]();
+    const empty = {
+      catalog: s.noResult,
+      packs: s.noPack,
+      installed: s.nothingInstalled,
+      updates: s.upToDate
+    }[state.tab];
     fill(
       app,
       h(
@@ -253,6 +288,7 @@
           "div",
           { class: "tabs", role: "tablist" },
           tab("catalog", s.explore),
+          tab("packs", s.packsTab),
           tab("installed", s.installedTab, state.installed.length),
           tab("updates", s.updatesTab, state.updates.length)
         )
@@ -268,7 +304,7 @@
           s.updateAll
         )
       ) : null,
-      state.loading && list.length === 0 ? h("p", { class: "muted pad" }, s.loading) : list.length === 0 ? h("p", { class: "muted pad" }, empty) : h("ul", { class: "list" }, ...list.map(cardItem))
+      state.loading && list.length === 0 ? h("p", { class: "muted pad" }, s.loading) : list.length === 0 ? h("p", { class: "muted pad" }, empty) : h("ul", { class: "list" }, ...list)
     );
     if (active === "q") {
       search.focus();
@@ -279,21 +315,16 @@
   var selectedFile;
   var lastAction = "install";
   function scanBlock(scan) {
+    const points = scan.findings.length;
     const tone = scan.blocked ? "danger" : scan.critical + scan.warning > 0 ? "warning" : "ok";
     return h(
       "div",
       { class: `notice ${tone}` },
-      h(
-        "p",
-        {},
-        h("b", {}, s.security),
-        " \u2014 ",
-        scan.blocked ? s.blocked : scan.critical + scan.warning === 0 ? s.nothingToReport : `${scan.critical} ${s.critical}, ${scan.warning} ${s.warnings}`
-      ),
-      scan.findings.length > 0 ? h(
+      h("p", {}, scan.blocked ? s.blocked : points === 0 ? s.nothingToReport : plural(s.unusual, points)),
+      points > 0 ? h(
         "ul",
-        {},
-        ...scan.findings.map((f) => h("li", {}, h("code", {}, f.where), ` [${f.severity}] ${f.message}`))
+        { class: "findings" },
+        ...scan.findings.map((f) => h("li", {}, f.message, h("code", { class: "where" }, f.where)))
       ) : null
     );
   }
@@ -316,6 +347,28 @@
       )
     );
   }
+  var planWords = (kind) => ({
+    add: { title: s.beforeInstall, apply: s.installNow },
+    update: { title: s.beforeUpdate, apply: s.updateNow },
+    remove: { title: s.beforeRemove, apply: s.removeNow }
+  })[kind];
+  function planSentences(plan) {
+    const services = plan.runs.filter((r) => r.kind === "mcp" && /^https?:/.test(r.detail)).length;
+    const lines = [
+      [s.writes, plan.write.length + plan.config.length],
+      [s.deletes, plan.remove.length],
+      [s.programs, plan.runs.length - services],
+      [s.services, services]
+    ];
+    return h(
+      "ul",
+      { class: "says" },
+      ...lines.filter(([, n]) => n > 0).map(([text, n]) => h("li", {}, plural(text, n))),
+      h("li", {}, s.noScript)
+    );
+  }
+  var planRunsOpen = false;
+  var planFilesOpen = false;
   function planBlock(plan) {
     const section = (title, items) => items.length === 0 ? null : h(
       "section",
@@ -324,34 +377,18 @@
       h("ul", { class: "files-list" }, ...items)
     );
     const sign = { create: "+", update: "~", conflict: "!" };
+    const words = planWords(plan.kind);
+    const files = plan.write.length + plan.remove.length + plan.config.length;
     return h(
       "section",
       { class: "plan" },
-      h(
-        "header",
-        {},
-        h("b", {}, s.planTitle),
-        h("span", { class: "muted mono" }, `${plan.planHash.slice(0, 8)}\u2026`)
-      ),
+      h("header", {}, h("b", {}, words.title)),
       plan.empty ? h("p", { class: "pad" }, s.nothingToDo) : h(
         "div",
         { class: "pad" },
         h("p", {}, h("b", {}, s.planFor), " ", plan.targets.map((x) => toolLabel(x)).join(", ")),
-        section(
-          s.planWrite,
-          plan.write.map((f) => h("li", { class: f.action }, `${sign[f.action]} ${f.path}`))
-        ),
-        section(
-          s.planRemove,
-          plan.remove.map((f) => h("li", { class: f.conflict ? "conflict" : "remove" }, `- ${f.path}`))
-        ),
-        section(
-          s.planConfig,
-          plan.config.map((c) => h("li", { class: "update" }, `~ ${c.path} \u2014 ${c.changes}`))
-        ),
-        h("h4", {}, s.planRuns),
-        runsList(plan.runs),
-        scanBlock(plan.scan),
+        planSentences(plan),
+        plan.kind === "remove" ? null : scanBlock(plan.scan),
         plan.conflicts.length > 0 ? h(
           "div",
           { class: "notice warning" },
@@ -363,7 +400,41 @@
             s.overwrite
           )
         ) : null,
-        h("p", { class: "muted" }, s.noScript)
+        plan.runs.length > 0 ? h(
+          "details",
+          {
+            open: planRunsOpen,
+            ontoggle: (e) => {
+              planRunsOpen = e.target.open;
+            }
+          },
+          h("summary", {}, `${s.whatRuns} (${plan.runs.length})`),
+          runsList(plan.runs)
+        ) : null,
+        files > 0 ? h(
+          "details",
+          {
+            open: planFilesOpen,
+            ontoggle: (e) => {
+              planFilesOpen = e.target.open;
+            }
+          },
+          h("summary", {}, `${s.everyFile} (${files})`),
+          section(
+            s.planWrite,
+            plan.write.map((f) => h("li", { class: f.action }, `${sign[f.action]} ${f.path}`))
+          ),
+          section(
+            s.planRemove,
+            plan.remove.map(
+              (f) => h("li", { class: f.conflict ? "conflict" : "remove" }, `- ${f.path}`)
+            )
+          ),
+          section(
+            s.planConfig,
+            plan.config.map((c) => h("li", { class: "update" }, `~ ${c.path} \u2014 ${c.changes}`))
+          )
+        ) : null
       ),
       h(
         "footer",
@@ -376,7 +447,7 @@
             disabled: plan.scan.blocked || plan.conflicts.length > 0,
             onclick: () => vscode.postMessage({ type: "apply", planHash: plan.planHash })
           },
-          s.apply
+          words.apply
         )
       )
     );
@@ -410,6 +481,65 @@
             }
           },
           s.continue
+        )
+      )
+    );
+  }
+  var unticked = /* @__PURE__ */ new Set();
+  function packBlock(pack, redraw) {
+    const refs = pack.items.filter((i) => !i.installed && !unticked.has(i.ref)).map((i) => i.ref);
+    return h(
+      "div",
+      {},
+      pack.description ? h("p", { class: "lead" }, pack.description) : null,
+      h("p", { class: "muted" }, s.packText),
+      h(
+        "ul",
+        { class: "ticks" },
+        ...pack.items.map(
+          (item, i) => h(
+            "li",
+            {},
+            h("input", {
+              type: "checkbox",
+              id: `tick-${i}`,
+              checked: refs.includes(item.ref),
+              disabled: item.installed,
+              onchange: () => {
+                if (!unticked.delete(item.ref)) unticked.add(item.ref);
+                redraw();
+                document.getElementById(`tick-${i}`)?.focus();
+              }
+            }),
+            h(
+              "label",
+              { for: `tick-${i}` },
+              h("b", {}, item.title ?? item.name),
+              h("span", { class: "desc" }, item.description),
+              item.installed ? h("span", { class: "note" }, `\u2713 ${s.installed}`) : null
+            )
+          )
+        )
+      ),
+      h(
+        "div",
+        { class: "actions" },
+        h(
+          "button",
+          {
+            class: "btn accent",
+            disabled: refs.length === 0,
+            onclick: () => {
+              lastAction = "install";
+              vscode.postMessage({ type: "plan", action: "install", refs });
+            }
+          },
+          `${s.continue} (${refs.length})`
+        ),
+        pack.webUrl && h(
+          "button",
+          { class: "btn", onclick: () => vscode.postMessage({ type: "openWeb", url: pack.webUrl }) },
+          `${s.seeOnAgenteca} \u2197`
         )
       )
     );
@@ -469,6 +599,7 @@
       )
     ) : null;
     let body = null;
+    if (state.pack) body = packBlock(state.pack, () => renderPanel(state));
     if (pkg && panelTab === "overview")
       body = h(
         "div",
