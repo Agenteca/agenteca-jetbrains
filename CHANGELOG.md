@@ -5,6 +5,10 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+### Fixed
+
+- Before an installation, an update or a removal, the plan names the tools it is for, not every tool of the project.
+
 ## [0.6.2] - 2026-12-24
 
 ### Fixed

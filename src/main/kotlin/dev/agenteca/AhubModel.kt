@@ -141,7 +141,8 @@ object AhubJson {
         return Plan(
             planHash = data.str("planHash") ?: "",
             scope = data.str("scope") ?: "project",
-            targets = data.arr("targets").strings(),
+            // The tools the change is for; an ahub older than 0.8.2 only gives those of the project.
+            targets = (if (data.has("appliesTo")) data.arr("appliesTo") else data.arr("targets")).strings(),
             packages = packages,
             removedPackages = removed,
             files = files,

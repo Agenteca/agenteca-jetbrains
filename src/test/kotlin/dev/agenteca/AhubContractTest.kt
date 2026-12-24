@@ -68,6 +68,14 @@ class AhubContractTest {
     }
 
     @Test
+    fun `a plan names the tools it is for, not every tool of the project`() {
+        val several = data("plan-add").apply { getAsJsonArray("targets").add("codex") }
+        assertEquals(listOf("claude", "codex"), AhubJson.plan(several).targets) // An older ahub does not say it.
+        several.add("appliesTo", com.google.gson.JsonArray().apply { add("claude") })
+        assertEquals(listOf("claude"), AhubJson.plan(several).targets)
+    }
+
+    @Test
     fun `reads a complete installation plan`() {
         val plan = AhubJson.plan(data("plan-add"))
         assertTrue(plan.planHash.matches(Regex("[0-9a-f]{64}")))
