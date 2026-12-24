@@ -238,6 +238,9 @@ class PackageController(
     private var overwrite: List<String> = emptyList()
     private var pendingAction: String? = null
 
+    /** What the project calls the package that is shown, whatever its catalog calls it. */
+    private var identity: String? = null
+
     /** In a pack, the packages left ticked. */
     private var chosen: List<String> = emptyList()
 
@@ -262,12 +265,10 @@ class PackageController(
         set("busy" to Texts.t("progress.readingPackage", title))
         offUi({ Pair(cli.infoData(ref), runCatching { cli.listData() }.getOrNull()) }) { outcome ->
             outcome.onSuccess { (info, list) ->
-                val name = info.get("name")?.asString
-                val installed = list?.getAsJsonArray("packages")?.any {
-                    val p = it.asJsonObject
-                    p.get("direct")?.asBoolean == true && p.get("name")?.asString == name
-                } ?: false
-                set("busy" to null, "error" to null, "pkg" to WebModel.packageView(info, ref, installed, webUrl))
+                val known = info.get("identity")?.asString
+                val there = WebModel.installedAs(list, known ?: "", ref)
+                identity = there ?: known
+                set("busy" to null, "error" to null, "pkg" to WebModel.packageView(info, ref, there != null, webUrl))
             }.onFailure { e -> set("busy" to null, "error" to errorText(e)) }
         }
     }
@@ -285,7 +286,18 @@ class PackageController(
     private fun packages(): List<String> = when {
         ref.startsWith(SidebarController.PACK) -> chosen
         ref == SidebarController.ALL_PACKAGES -> emptyList()
-        else -> listOf(ref)
+        else -> listOf(if (kind == ChangeKind.ADD) ref else identity ?: ref)
+    }
+
+    /** Names of the packages of the plan; none when it is about all of them. */
+    private fun titles(): List<String> {
+        if (ref == SidebarController.ALL_PACKAGES) return emptyList()
+        if (!ref.startsWith(SidebarController.PACK)) return listOf(title)
+        val items = state.getAsJsonObject("pack")?.getAsJsonArray("items")?.map { it.asJsonObject }.orEmpty()
+        return chosen.map { ref ->
+            val item = items.firstOrNull { it.get("ref")?.asString == ref }
+            (item?.get("title") ?: item?.get("name"))?.asString ?: ref
+        }
     }
 
     fun start(action: String, chosen: List<String>? = null) {
@@ -312,10 +324,9 @@ class PackageController(
         offUi({ cli.applyData(kind, packages(), planHash, tools, overwrite) }) { outcome ->
             outcome.onSuccess { applied ->
                 overwrite = emptyList()
-                val result = AhubJson.plan(applied.data)
                 applied.notices.forEach(::notify)
                 state.getAsJsonObject("pkg")?.addProperty("installed", kind != ChangeKind.REMOVE)
-                set("busy" to null, "plan" to null, "done" to Texts.t("done.message", result.written, result.removed))
+                set("busy" to null, "plan" to null, "done" to PlanText.done(kind, titles()))
                 if (state.has("pack")) openPack()
                 onChanged()
             }.onFailure { e -> set("busy" to null, "error" to errorText(e)) }

@@ -5,6 +5,19 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-24
+
+### Fixed
+
+- **Remove** and **Update** work on the page of a package opened from the catalog: they always ended with "is not a direct dependency".
+- Installed packages are recognised by their source, not by their name: a dozen packages of the catalog were never marked as installed, or were in place of another one.
+
+### Changed
+
+- Once an installation is done, the message says what is ready and what to do now, instead of a number of files.
+- In a pack, each description takes two lines at most: the whole list can be read at a glance.
+- The included `ahub` is 0.8.1.
+
 ## [0.6.0] - 2026-12-24
 
 ### Added

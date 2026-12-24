@@ -364,7 +364,7 @@
       "ul",
       { class: "says" },
       ...lines.filter(([, n]) => n > 0).map(([text, n]) => h("li", {}, plural(text, n))),
-      h("li", {}, s.noScript)
+      plan.kind === "remove" ? null : h("li", {}, s.noScript)
     );
   }
   var planRunsOpen = false;

@@ -219,9 +219,9 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
                 return@background
             }
             if (!PlanDialog(project, title, Texts.t("plan.intro"), PlanText.full(plan), Texts.t("plan.apply")).showAndGet()) return@background
-            background(title, { cli.apply(kind, packages, plan.planHash, tools, overwrite) }) { done ->
+            background(title, { cli.apply(kind, packages, plan.planHash, tools, overwrite) }) {
                 refreshAll()
-                Messages.showInfoMessage(project, Texts.t("done.message", done.written, done.removed), "Agenteca")
+                Messages.showInfoMessage(project, PlanText.done(kind, packages), "Agenteca")
             }
         }
     }

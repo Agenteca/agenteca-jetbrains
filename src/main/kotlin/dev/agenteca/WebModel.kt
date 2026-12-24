@@ -64,9 +64,25 @@ object WebModel {
 
     /** Identity ahub gives to a package once installed, from its source in a catalog. */
     fun catalogIdentity(source: String): String {
-        val bare = source.substringBefore('#')
-        return (if (Regex("^[^/]*\\.[^/]*/").containsMatchIn(bare)) bare else "github.com/$bare").lowercase()
+        val bare = source.substringBefore('#').replace(Regex("^https?://"), "").removeSuffix(".git").lowercase()
+        if (Regex("^(\\.{0,2}/|~|[a-z]:)").containsMatchIn(bare)) return "local:$bare"
+        return if (Regex("^[^/]*\\.[^/]*/").containsMatchIn(bare)) bare else "github.com/$bare"
     }
+
+    /** Reference of an installed package, as ahub takes it back. */
+    private fun installedRef(p: JsonObject): String {
+        val identity = p.str("identity") ?: ""
+        return if (p.str("source") == "local") identity.removePrefix("local:") else identity
+    }
+
+    /**
+     * Identity of the installed package a page is about. Never by name alone: a catalog may call it
+     * otherwise (`finance-operations` for `operations`), and two of them may have the same name.
+     */
+    fun installedAs(list: JsonObject?, identity: String, ref: String? = null): String? =
+        list?.arr("packages")?.objects().orEmpty()
+            .firstOrNull { it.bool("direct") && (it.str("identity").equals(identity, ignoreCase = true) || installedRef(it) == ref) }
+            ?.str("identity")
 
     /** What a package does in a few words, from its catalog: shown first, its name stays in small print. */
     private fun titleOf(o: JsonObject): String? = o.str("title")?.takeIf { it.isNotBlank() }
@@ -82,7 +98,7 @@ object WebModel {
             val identity = p.str("identity") ?: ""
             add(
                 card(
-                    ref = if (p.str("source") == "local") identity.removePrefix("local:") else identity,
+                    ref = installedRef(p),
                     name = p.str("name") ?: identity,
                     description = Texts.t("web.managedFiles", p.arr("files").size() + p.arr("mergedFiles").size()),
                     meta = p.str("resolvedTag") ?: p.str("version") ?: p.str("commit")?.take(7) ?: "",
@@ -110,9 +126,8 @@ object WebModel {
         }
     }
 
-    /** Catalog results; a package already installed (same name) is marked as such. */
+    /** Catalog results; a package already installed (same source) is marked as such. */
     fun catalogCards(search: JsonObject, list: JsonObject?, tools: List<String>, usage: String? = null): JsonArray = JsonArray().apply {
-        val installed = list?.arr("packages")?.objects()?.filter { it.bool("direct") }?.mapNotNull { it.str("name") }?.toSet() ?: emptySet()
         for (r in search.arr("results").objects()) {
             val rTools = r.arr("tools").strings()
             if (tools.isNotEmpty() && rTools.none { it in tools }) continue
@@ -126,7 +141,7 @@ object WebModel {
                     // The name of a branch ("main") says nothing in the list.
                     meta = r.str("version")?.takeIf { it.any(Char::isDigit) } ?: "",
                     tools = rTools,
-                    action = if (name in installed) "installed" else "install",
+                    action = if (installedAs(list, catalogIdentity(r.str("source") ?: "")) != null) "installed" else "install",
                     webUrl = r.str("webUrl"),
                     popularity = popularity(r),
                     title = titleOf(r),

@@ -198,6 +198,18 @@ object AhubJson {
 object PlanText {
     private val sign = mapOf("create" to "+", "update" to "~", "conflict" to "!", "remove" to "-")
 
+    /** What to tell once a plan is applied: what is ready, and what to do now. No title: all the packages. */
+    fun done(kind: ChangeKind, titles: List<String>): String {
+        val one = titles.singleOrNull()?.let { Texts.t("done.name", it) }
+        val ready = when {
+            kind == ChangeKind.REMOVE -> return Texts.t("done.removed", one ?: "")
+            kind == ChangeKind.UPDATE -> if (one != null) Texts.t("done.updated", one) else Texts.t("done.allUpdated")
+            one != null -> Texts.t("done.installed", one)
+            else -> Texts.t("done.severalInstalled", titles.size)
+        }
+        return "$ready ${Texts.t("done.next")}"
+    }
+
     /** Plan as plain text, shown before anything is written. */
     fun full(plan: Plan): String {
         val lines = mutableListOf(Texts.t("plan.scope", if (plan.scope == "user") Texts.t("scope.user") else Texts.t("scope.project"), plan.targets.joinToString(", ")))

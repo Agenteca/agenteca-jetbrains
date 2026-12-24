@@ -97,6 +97,34 @@ class WebModelTest {
     }
 
     @Test
+    fun `once a plan is applied, says what is ready and what to do now`() {
+        val next = "Open a new conversation with your assistant to use it."
+        assertEquals("“Read PDF files” is installed. $next", PlanText.done(ChangeKind.ADD, listOf("Read PDF files")))
+        assertEquals("2 packages installed. $next", PlanText.done(ChangeKind.ADD, listOf("a", "b")))
+        assertEquals("“demo” is up to date. $next", PlanText.done(ChangeKind.UPDATE, listOf("demo")))
+        assertEquals("Everything is up to date. $next", PlanText.done(ChangeKind.UPDATE, emptyList()))
+        assertEquals("“demo” is removed.", PlanText.done(ChangeKind.REMOVE, listOf("demo")))
+    }
+
+    @Test
+    fun `an installed package is known by its source, not by its name`() {
+        fun json(text: String) = com.google.gson.JsonParser.parseString(text).asJsonObject
+        val list = json("""{"packages":[
+            {"name":"operations","identity":"github.com/acme/tools/operations","source":"git","direct":true},
+            {"name":"local","identity":"local:./pkg","source":"local","direct":true},
+            {"name":"dep","identity":"github.com/acme/dep","source":"git","direct":false}]}""")
+        val search = json("""{"results":[
+            {"name":"finance-operations","registry":"agenteca","source":"Acme/tools/operations#v1.0.0"},
+            {"name":"operations","registry":"agenteca","source":"other/operations"},
+            {"name":"url","registry":"agenteca","source":"https://github.com/acme/tools/operations.git"},
+            {"name":"here","registry":"agenteca","source":"./pkg"}]}""")
+        val actions = WebModel.catalogCards(search, list, emptyList()).map { it.asJsonObject.get("action").asString }
+        assertEquals(listOf("installed", "install", "installed", "installed"), actions)
+        assertEquals(null, WebModel.installedAs(list, "github.com/acme/dep"))
+        assertEquals("local:./pkg", WebModel.installedAs(list, "local:/abs/pkg", "./pkg"))
+    }
+
+    @Test
     fun `packs and their packages`() {
         val packs = com.google.gson.JsonParser.parseString(
             """{"packs":[{"name":"writing","title":"Writing","description":"Write better.","registry":"agenteca","count":2,
@@ -108,7 +136,7 @@ class WebModelTest {
         assertEquals("writing@agenteca", card.get("ref").asString)
         assertEquals(2, card.get("count").asInt)
         assertEquals("an older ahub has no packs", 0, WebModel.packCards(null).size())
-        val list = com.google.gson.JsonParser.parseString("""{"packages":[{"name":"demo","direct":true}]}""").asJsonObject
+        val list = com.google.gson.JsonParser.parseString("""{"packages":[{"name":"demo","identity":"github.com/acme/demo","source":"git","direct":true}]}""").asJsonObject
         val view = WebModel.packView(packs.getAsJsonArray("packs")[0].asJsonObject, list)
         assertEquals("https://agenteca.example/collections/writing", view.get("webUrl").asString)
         val items = view.getAsJsonArray("items").map { it.asJsonObject }
