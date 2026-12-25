@@ -87,40 +87,52 @@ object WebModel {
     /** What a package does in a few words, from its catalog: shown first, its name stays in small print. */
     private fun titleOf(o: JsonObject): String? = o.str("title")?.takeIf { it.isNotBlank() }
 
-    /** The clear names of a catalog, by identity of the package once installed. */
-    fun titles(catalog: JsonObject?): Map<String, String> =
+    /**
+     * What a catalog says of a package: its clear name, its page on the site, and the reference under
+     * which its page is opened from the catalog, so that every list leads to the same page.
+     */
+    class Entry(val ref: String, val title: String?, val webUrl: String?)
+
+    /** The entries of a catalog, by identity of the package once installed. */
+    fun entries(catalog: JsonObject?): Map<String, Entry> =
         catalog?.arr("results")?.objects().orEmpty()
-            .mapNotNull { r -> titleOf(r)?.let { title -> r.str("source")?.let { catalogIdentity(it) to title } } }
+            .mapNotNull { r ->
+                val name = r.str("name") ?: return@mapNotNull null
+                r.str("source")?.let { catalogIdentity(it) to Entry("$name@${r.str("registry")}", titleOf(r), r.str("webUrl")) }
+            }
             .toMap()
 
-    fun installedCards(list: JsonObject, titles: Map<String, String> = emptyMap()): JsonArray = JsonArray().apply {
+    fun installedCards(list: JsonObject, entries: Map<String, Entry> = emptyMap()): JsonArray = JsonArray().apply {
         for (p in list.arr("packages").objects().filter { it.bool("direct") }) {
             val identity = p.str("identity") ?: ""
+            val entry = entries[identity.lowercase()]
             add(
                 card(
-                    ref = installedRef(p),
+                    ref = entry?.ref ?: installedRef(p),
                     name = p.str("name") ?: identity,
                     description = Texts.t("web.managedFiles", p.arr("files").size() + p.arr("mergedFiles").size()),
                     meta = p.str("resolvedTag") ?: p.str("version") ?: p.str("commit")?.take(7) ?: "",
                     tools = p.arr("targets").strings(),
                     action = "remove",
-                    title = titles[identity.lowercase()],
+                    title = entry?.title,
                 ),
             )
         }
     }
 
-    fun updateCards(outdated: JsonObject, titles: Map<String, String> = emptyMap()): JsonArray = JsonArray().apply {
+    fun updateCards(outdated: JsonObject, entries: Map<String, Entry> = emptyMap()): JsonArray = JsonArray().apply {
         for (p in outdated.arr("packages").objects().filter { it.bool("outdated") }) {
+            val identity = p.str("identity") ?: ""
+            val entry = entries[identity.lowercase()]
             add(
                 card(
-                    ref = p.str("identity") ?: "",
+                    ref = entry?.ref ?: identity,
                     name = p.str("name") ?: "",
                     description = Texts.t("row.latest", p.str("latest")),
                     meta = "${p.str("current")} → ${p.str("wanted")}",
                     tools = emptyList(),
                     action = "update",
-                    title = titles[(p.str("identity") ?: "").lowercase()],
+                    title = entry?.title,
                 ),
             )
         }

@@ -14,6 +14,8 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 ### Fixed
 
 - Removing a package also removes the `opencode.json` it had created, even when the installation was run twice.
+- A package opened from **Installed** or **Updates** has the same page as from the catalog, in the same tab: its clear name, its description and its link. It was opened in a second tab, under its technical name ("operations" for "Check client identity files (KYC)").
+- **Update all**, clicked again while its tab is still open, computes the plan again: it only showed the tab.
 
 ## [0.6.3] - 2026-12-24
 

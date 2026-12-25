@@ -56,13 +56,18 @@ class WebModelTest {
         assertEquals("", cards[0].get("meta").asString)
         assertFalse(cards[1].has("title"))
         assertEquals("1.0.0", cards[1].get("meta").asString)
-        val titles = WebModel.titles(search)
-        assertEquals(mapOf("github.com/anthropics/skills/skills/docx" to "Edit Word documents"), titles)
+        val entries = WebModel.entries(search)
+        assertEquals(setOf("github.com/anthropics/skills/skills/docx", "gitlab.com/x/b"), entries.keys)
+        assertEquals(null, entries["gitlab.com/x/b"]!!.title)
         val list = com.google.gson.JsonParser.parseString(
             """{"packages":[{"identity":"github.com/anthropics/skills/skills/docx","name":"docx","direct":true,"outdated":true}]}""",
         ).asJsonObject
-        assertEquals("Edit Word documents", WebModel.installedCards(list, titles)[0].asJsonObject.get("title").asString)
-        assertEquals("Edit Word documents", WebModel.updateCards(list, titles)[0].asJsonObject.get("title").asString)
+        // The same page as from the catalog, whatever the list it is opened from.
+        for (line in listOf(WebModel.installedCards(list, entries)[0], WebModel.updateCards(list, entries)[0]).map { it.asJsonObject }) {
+            assertEquals("Edit Word documents", line.get("title").asString)
+            assertEquals("docx@agenteca", line.get("ref").asString)
+        }
+        assertEquals("github.com/anthropics/skills/skills/docx", WebModel.installedCards(list)[0].asJsonObject.get("ref").asString)
         val row = AhubJson.catalog(search)[0]
         assertEquals("Edit Word documents", row.name)
         assertTrue(row.detail.startsWith("docx"))

@@ -107,8 +107,11 @@ private fun <T> offUi(work: () -> T, done: (Result<T>) -> Unit) {
 
 private fun errorText(e: Throwable): String = e.message ?: e.toString()
 
+/** The page to open. [identity] is what the project calls the package, when it is installed. */
+class OpenRequest(val ref: String, val title: String, val webUrl: String? = null, val action: String? = null, val identity: String? = null)
+
 /** Catalog, installed packages and updates. */
-class SidebarController(parent: Disposable, private val cli: AhubCli, private val open: (String, String, String?, String?) -> Unit) {
+class SidebarController(parent: Disposable, private val cli: AhubCli, private val open: (OpenRequest) -> Unit) {
     private val page = WebPage(parent, "sidebar", ::receive)
     private var tab = "catalog"
     private var query = ""
@@ -118,8 +121,8 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
     private var lastSearch: JsonObject? = null
     private var lastList: JsonObject? = null
 
-    /** Clear names of the whole catalog, read at the start: those of the installed packages come from it. */
-    private var titles: Map<String, String> = emptyMap()
+    /** The whole catalog, read at the start: the names and the pages of the installed packages come from it. */
+    private var entries: Map<String, WebModel.Entry> = emptyMap()
     private var loading = true
     private var error: String? = null
     private var catalog = JsonArray()
@@ -165,9 +168,9 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
                 .firstOrNull { it !is AhubException || it.code != "NOT_FOUND" }
             error = failure?.let(::errorText)
             lastSearch = search.getOrNull()
-            if (q.isBlank() && lastSearch != null) titles = WebModel.titles(lastSearch)
-            installed = list.getOrNull()?.let { WebModel.installedCards(it, titles) } ?: JsonArray()
-            updates = outdated.getOrNull()?.let { WebModel.updateCards(it, titles) } ?: JsonArray()
+            if (q.isBlank() && lastSearch != null) entries = WebModel.entries(lastSearch)
+            installed = list.getOrNull()?.let { WebModel.installedCards(it, entries) } ?: JsonArray()
+            updates = outdated.getOrNull()?.let { WebModel.updateCards(it, entries) } ?: JsonArray()
             lastList = list.getOrNull()
             usages = WebModel.usages(lastSearch)
             if (usages.none { it.asJsonObject.get("tag")?.asString == usage }) usage = null
@@ -202,14 +205,24 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             "open", "act" -> {
                 val ref = m.get("ref")?.asString ?: return
                 val c = card(ref)
-                open(ref, (c?.get("title") ?: c?.get("name"))?.asString ?: ref, c?.get("webUrl")?.asString, m.get("action")?.asString)
+                val entry = entries.entries.firstOrNull { it.value.ref == ref }
+                open(
+                    OpenRequest(
+                        ref,
+                        title = (c?.get("title") ?: c?.get("name"))?.asString ?: ref,
+                        webUrl = c?.get("webUrl")?.asString ?: entry?.value?.webUrl,
+                        action = m.get("action")?.asString,
+                        // Known from here, a package can be removed even when its page cannot be read.
+                        identity = WebModel.installedAs(lastList, entry?.key ?: ref, ref),
+                    ),
+                )
             }
             "openPack" -> {
                 val ref = m.get("ref")?.asString ?: return
                 val title = packs.map { it.asJsonObject }.firstOrNull { it.get("ref")?.asString == ref }?.get("title")?.asString
-                open(PACK + ref, title ?: ref, null, null)
+                open(OpenRequest(PACK + ref, title ?: ref))
             }
-            "updateAll" -> open(ALL_PACKAGES, Texts.t("title.updateAll"), null, "update")
+            "updateAll" -> open(OpenRequest(ALL_PACKAGES, Texts.t("title.updateAll"), action = "update"))
             "openWeb" -> m.get("url")?.asString?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let(BrowserUtil::browse)
         }
     }
@@ -226,11 +239,12 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
 class PackageController(
     parent: Disposable,
     private val cli: AhubCli,
-    private val ref: String,
-    private val title: String,
-    private val webUrl: String?,
+    request: OpenRequest,
     private val onChanged: () -> Unit,
 ) {
+    private val ref = request.ref
+    private val title = request.title
+    private val webUrl = request.webUrl
     private val page = WebPage(parent, "panel", ::receive)
     private val state = JsonObject().apply { addProperty("title", title) }
     private var kind = ChangeKind.ADD
@@ -238,10 +252,14 @@ class PackageController(
     /** The tools picked for the current action; null when none was asked. */
     private var picked: List<String>? = null
     private var overwrite: List<String> = emptyList()
+
+    /** Its plan is computed once the page is there and the package read. */
     private var pendingAction: String? = null
+    private var ready = false
+    private var read = false
 
     /** What the project calls the package that is shown, whatever its catalog calls it. */
-    private var identity: String? = null
+    private var identity: String? = request.identity
 
     /** In a pack, the packages left ticked. */
     private var chosen: List<String> = emptyList()
@@ -259,10 +277,17 @@ class PackageController(
         page.post(JsonObject().apply { addProperty("type", "panel"); add("state", state) })
     }
 
+    private fun startPending() {
+        if (!ready || !read) return
+        pendingAction?.let { start(it) }
+        pendingAction = null
+    }
+
     /** Shows the package, then computes the plan of [action] if one was asked. */
     fun open(action: String?) {
         pendingAction = action
-        if (ref == SidebarController.ALL_PACKAGES) return
+        read = ref == SidebarController.ALL_PACKAGES
+        if (read) return startPending()
         if (ref.startsWith(SidebarController.PACK)) return openPack()
         set("busy" to Texts.t("progress.readingPackage", title))
         offUi({ Pair(cli.infoData(ref), runCatching { cli.listData() }.getOrNull()) }) { outcome ->
@@ -272,6 +297,8 @@ class PackageController(
                 identity = there ?: known
                 set("busy" to null, "error" to null, "pkg" to WebModel.packageView(info, ref, there != null, webUrl))
             }.onFailure { e -> set("busy" to null, "error" to errorText(e)) }
+            read = true
+            startPending()
         }
     }
 
@@ -353,8 +380,8 @@ class PackageController(
         when (m.get("type")?.asString) {
             "ready" -> {
                 set()
-                pendingAction?.let { start(it) }
-                pendingAction = null
+                ready = true
+                startPending()
             }
             "plan" -> {
                 val pack = state.getAsJsonObject("pack")
@@ -381,7 +408,7 @@ class PackageController(
 
 /** The tool window with the web interface: the catalog, and one closeable tab per package opened. */
 class AgentecaWebUi(private val project: Project, private val toolWindow: ToolWindow, private val cli: AhubCli) {
-    private val contents = mutableMapOf<String, Content>()
+    private val opened = mutableMapOf<String, Pair<Content, PackageController>>()
     private lateinit var sidebar: SidebarController
 
     fun install() {
@@ -391,25 +418,26 @@ class AgentecaWebUi(private val project: Project, private val toolWindow: ToolWi
         toolWindow.contentManager.addContent(main)
     }
 
-    private fun openPackage(ref: String, name: String, webUrl: String?, action: String?) {
+    private fun openPackage(request: OpenRequest) {
         val manager = toolWindow.contentManager
-        contents[ref]?.let { existing ->
-            manager.setSelectedContent(existing)
-            return
+        val ref = request.ref
+        opened[ref]?.let { (content, controller) ->
+            manager.setSelectedContent(content)
+            return controller.open(request.action)
         }
         val disposable = Disposer.newDisposable("Agenteca package $ref")
         Disposer.register(toolWindow.disposable, disposable)
-        val controller = PackageController(disposable, cli, ref, name, webUrl) { sidebar.load() }
-        val content = ContentFactory.getInstance().createContent(controller.component, name, false).apply {
+        val controller = PackageController(disposable, cli, request) { sidebar.load() }
+        val content = ContentFactory.getInstance().createContent(controller.component, request.title, false).apply {
             isCloseable = true
             setDisposer {
-                contents.remove(ref)
+                opened.remove(ref)
                 Disposer.dispose(disposable)
             }
         }
-        contents[ref] = content
+        opened[ref] = content to controller
         manager.addContent(content)
         manager.setSelectedContent(content)
-        controller.open(action)
+        controller.open(request.action)
     }
 }
