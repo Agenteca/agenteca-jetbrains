@@ -5,6 +5,16 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-25
+
+### Changed
+
+- The first installation of a package is faster: only the folder it needs is downloaded, not the whole git repository (`ahub` 0.8.3).
+
+### Fixed
+
+- Removing a package also removes the `opencode.json` it had created, even when the installation was run twice.
+
 ## [0.6.3] - 2026-12-24
 
 ### Fixed
