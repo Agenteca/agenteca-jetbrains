@@ -5,6 +5,21 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-26
+
+### Added
+
+- The license of a skill is installed next to it.
+
+### Changed
+
+- Works with `apm` 1.0, the tool of Microsoft that shares the same files: a project where `apm install` had run could no longer be opened (`ahub` 0.8.4).
+
+### Fixed
+
+- An MCP server whose author left the address empty is no longer written in the configuration of the tools, where it could not work.
+- A search typed before the list of the catalog has arrived no longer leaves the installed packages under their technical names ("operations" for "Check client identity files (KYC)").
+
 ## [0.6.4] - 2026-12-25
 
 ### Changed

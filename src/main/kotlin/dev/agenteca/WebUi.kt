@@ -158,17 +158,20 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
         post()
         val q = query
         val t = tools
+        // A search typed before the first list came: the installed ones need it for their clear names.
+        val needsAll = q.isNotBlank() && entries.isEmpty()
         // The packs come last and may fail alone: the rest works without them.
-        offUi({ Triple(runCatching { cli.listData() }, runCatching { cli.outdatedData() }, runCatching { cli.searchData(q) }) to runCatching { cli.packsData() }.getOrNull() }) { outcome ->
+        offUi({ Triple(runCatching { cli.listData() }, runCatching { cli.outdatedData() }, runCatching { cli.searchData(q) }) to (runCatching { cli.packsData() }.getOrNull() to if (needsAll) runCatching { cli.searchData("") }.getOrNull() else null) }) { outcome ->
             if (id != loadId) return@offUi
-            val (read, packsRead) = outcome.getOrThrow()
+            val (read, others) = outcome.getOrThrow()
+            val (packsRead, whole) = others
             val (list, outdated, search) = read
             packs = WebModel.packCards(packsRead)
             val failure = listOf(list, outdated, search).mapNotNull { it.exceptionOrNull() }
                 .firstOrNull { it !is AhubException || it.code != "NOT_FOUND" }
             error = failure?.let(::errorText)
             lastSearch = search.getOrNull()
-            if (q.isBlank() && lastSearch != null) entries = WebModel.entries(lastSearch)
+            (if (q.isBlank()) lastSearch else whole)?.let { entries = WebModel.entries(it) }
             installed = list.getOrNull()?.let { WebModel.installedCards(it, entries) } ?: JsonArray()
             updates = outdated.getOrNull()?.let { WebModel.updateCards(it, entries) } ?: JsonArray()
             lastList = list.getOrNull()
