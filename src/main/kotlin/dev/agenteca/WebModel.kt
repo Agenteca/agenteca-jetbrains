@@ -172,29 +172,49 @@ object WebModel {
                     addProperty("name", name)
                     addProperty("title", titleOf(p) ?: name)
                     addProperty("description", p.str("description") ?: "")
-                    addProperty("count", p.int("count"))
+                    addProperty("count", p.int("count") + p.int("offeredCount"))
                 },
             )
         }
     }
 
-    /** The packages of a pack, those already installed marked as such. */
+    /** The packages of a pack, those already installed marked as such: the tasks, then the software. */
     fun packView(pack: JsonObject, list: JsonObject?): JsonObject = JsonObject().apply {
         pack.str("description")?.let { addProperty("description", it) }
         pack.str("webUrl")?.takeIf { Regex("^https?://").containsMatchIn(it) }?.let { addProperty("webUrl", it) }
-        val cards = catalogCards(JsonObject().apply { add("results", pack.arr("packages")) }, list, emptyList())
+        val (apps, tasks) = (pack.arr("packages").objects() + pack.arr("offered").objects()).partition { it.obj("choice")?.str("kind") == "app" }
+        val results = tasks + apps
+        val cards = catalogCards(JsonObject().apply { add("results", JsonArray().apply { results.forEach(::add) }) }, list, emptyList())
         add(
             "items",
             JsonArray().apply {
-                for (c in cards.objects())
+                for ((c, result) in cards.objects().zip(results))
                     add(
                         JsonObject().apply {
                             for (key in listOf("ref", "name", "title", "description")) c.str(key)?.let { addProperty(key, it) }
+                            val choice = result.obj("choice")
+                            choice?.let { choiceText(this, it) }
                             addProperty("installed", c.str("action") == "installed")
+                            addProperty("selected", choice?.get("selected")?.asBoolean ?: true)
                         },
                     )
             },
         )
+    }
+
+    /** How a pack names one of its packages: the task it does, or the software it connects to. */
+    private fun choiceText(item: JsonObject, choice: JsonObject) {
+        val called = item.str("title") ?: item.str("name") ?: ""
+        val label = choice.str("label")
+        val app = choice.str("kind") == "app"
+        item.addProperty("group", if (app) "app" else "task")
+        if (app) {
+            item.addProperty("title", choice.str("brand") ?: called)
+            item.addProperty("description", label ?: "")
+        } else if (label != null) {
+            item.addProperty("title", label)
+            item.addProperty("description", called)
+        }
     }
 
     /** Readable name of a use (tag): those of the official catalog are translated, any other is shown as written. */
@@ -353,6 +373,9 @@ object WebModel {
             "packsTab" to Texts.t("web.packsTab"),
             "noPack" to Texts.t("web.noPack"),
             "packText" to Texts.t("web.packText"),
+            "packTasks" to Texts.t("web.packTasks"),
+            "packApps" to Texts.t("web.packApps"),
+            "packAppsText" to Texts.t("web.packAppsText"),
             "packSize" to Texts.t("web.packSize"),
             "installedTab" to Texts.t("tab.installed"),
             "updatesTab" to Texts.t("tab.updates"),

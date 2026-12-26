@@ -315,6 +315,11 @@ class PackageController(
         }
     }
 
+    /** The pack that says how its packages are installed, when its catalog tells it. */
+    private fun pack(): String? = ref.removePrefix(SidebarController.PACK).takeIf {
+        state.getAsJsonObject("pack")?.getAsJsonArray("items")?.any { it.asJsonObject.has("group") } == true
+    }
+
     private fun packages(): List<String> = when {
         ref.startsWith(SidebarController.PACK) -> chosen
         ref == SidebarController.ALL_PACKAGES -> emptyList()
@@ -344,7 +349,7 @@ class PackageController(
         if (chosen != null || asked != kind) picked = chosen
         kind = asked
         set("busy" to Texts.t("progress.planning", title), "error" to null, "done" to null, "chooseTools" to null)
-        offUi({ cli.planData(kind, packages(), tools(), overwrite) }) { outcome ->
+        offUi({ cli.planData(kind, packages(), tools(), overwrite, pack()) }) { outcome ->
             outcome.onSuccess { plan -> set("busy" to null, "plan" to WebModel.planView(kind.command, plan)) }
                 .onFailure { e ->
                     if (e is AhubException && e.code == "NO_TARGET") set("busy" to null, "plan" to null, "chooseTools" to true)
@@ -357,7 +362,7 @@ class PackageController(
         val plan = state.getAsJsonObject("plan") ?: return
         if (plan.get("planHash")?.asString != planHash || plan.getAsJsonObject("scan")?.get("blocked")?.asBoolean == true) return
         set("busy" to Texts.t("progress.title", title))
-        offUi({ cli.applyData(kind, packages(), planHash, tools(), overwrite) }) { outcome ->
+        offUi({ cli.applyData(kind, packages(), planHash, tools(), overwrite, pack()) }) { outcome ->
             outcome.onSuccess { applied ->
                 overwrite = emptyList()
                 applied.notices.forEach(::notify)

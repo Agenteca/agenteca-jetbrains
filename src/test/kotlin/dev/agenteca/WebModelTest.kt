@@ -151,6 +151,29 @@ class WebModelTest {
     }
 
     @Test
+    fun `a pack tells its tasks from its software, and what it only offers`() {
+        val pack = com.google.gson.JsonParser.parseString(
+            """{"name":"legal","title":"Legal","registry":"agenteca","count":1,"offeredCount":2,
+              "packages":[{"name":"contracts","title":"Review contracts","registry":"agenteca","source":"a/contracts",
+                "choice":{"kind":"task","label":"Read a contract","selected":true,"connections":false}}],
+              "offered":[
+              {"name":"trello","registry":"agenteca","source":"a/trello",
+                "choice":{"kind":"app","label":"Boards","brand":"Trello","selected":false,"connections":true}},
+              {"name":"gdpr","registry":"agenteca","source":"a/gdpr",
+                "choice":{"kind":"task","selected":false,"connections":false}}]}""",
+        ).asJsonObject
+        val packs = com.google.gson.JsonObject().apply { add("packs", com.google.gson.JsonArray().apply { add(pack) }) }
+        assertEquals(3, WebModel.packCards(packs)[0].asJsonObject.get("count").asInt)
+        val items = WebModel.packView(pack, null).getAsJsonArray("items").map { it.asJsonObject }
+        assertEquals(listOf("contracts@agenteca", "gdpr@agenteca", "trello@agenteca"), items.map { it.get("ref").asString })
+        assertEquals(listOf("task", "task", "app"), items.map { it.get("group").asString })
+        assertEquals(listOf("Read a contract", null, "Trello"), items.map { it.get("title")?.asString })
+        assertEquals("Review contracts", items[0].get("description").asString)
+        assertEquals("Boards", items[2].get("description").asString)
+        assertEquals(listOf(true, false, false), items.map { it.get("selected").asBoolean })
+    }
+
+    @Test
     fun `every text of the web interface exists`() {
         val strings = WebModel.strings()
         for ((key, value) in strings.entrySet()) assertFalse(key, value.asString.isBlank() || value.asString.startsWith("web."))

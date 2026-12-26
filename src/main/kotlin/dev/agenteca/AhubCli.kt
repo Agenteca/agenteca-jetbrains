@@ -49,10 +49,11 @@ class AhubCli(private val command: () -> List<String>, private val workDir: Stri
     /** One pack, `name@registry`, with its packages. */
     fun packData(ref: String): JsonObject =
         data(listOf("packs", ref.substringBefore('@')) + ref.substringAfter('@', "").let { if (it.isEmpty()) emptyList() else listOf("--registry", it) })
-    fun planData(kind: ChangeKind, packages: List<String>, tools: List<String>, overwrite: List<String>): JsonObject =
-        data(listOf(kind.command) + packages + "--dry-run" + changeArgs(tools, overwrite))
-    fun applyData(kind: ChangeKind, packages: List<String>, planHash: String, tools: List<String>, overwrite: List<String>): Applied {
-        val envelope = call(listOf(kind.command) + packages + listOf("--yes", "--expect-plan", planHash) + changeArgs(tools, overwrite))
+    /** [pack]: the pack, `name@registry`, the packages were chosen in: it says how to install them. */
+    fun planData(kind: ChangeKind, packages: List<String>, tools: List<String>, overwrite: List<String>, pack: String? = null): JsonObject =
+        data(listOf(kind.command) + asked(packages, pack) + "--dry-run" + changeArgs(tools, overwrite))
+    fun applyData(kind: ChangeKind, packages: List<String>, planHash: String, tools: List<String>, overwrite: List<String>, pack: String? = null): Applied {
+        val envelope = call(listOf(kind.command) + asked(packages, pack) + listOf("--yes", "--expect-plan", planHash) + changeArgs(tools, overwrite))
         return Applied(AhubJson.dataOrThrow(envelope), envelope.notices)
     }
 
@@ -60,6 +61,9 @@ class AhubCli(private val command: () -> List<String>, private val workDir: Stri
     fun setInstallCount(on: Boolean) {
         data(listOf("config", "set", "install-count", if (on) "on" else "off"))
     }
+
+    private fun asked(packages: List<String>, pack: String?): List<String> =
+        if (pack == null) packages else listOf("pack:$pack", "--only", packages.joinToString(",") { it.substringBefore('@') })
 
     private fun changeArgs(tools: List<String>, overwrite: List<String>): List<String> =
         (if (tools.isEmpty()) emptyList() else listOf("--tool", tools.joinToString(","))) + overwrite.flatMap { listOf("--overwrite", it) }
