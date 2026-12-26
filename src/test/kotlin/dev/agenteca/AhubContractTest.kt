@@ -98,6 +98,15 @@ class AhubContractTest {
     }
 
     @Test
+    fun `a plan leaves out the programs and services that were already there`() {
+        val data = data("plan-add")
+        data.getAsJsonArray("executables").last().asJsonObject.addProperty("alreadyInstalled", true)
+        val plan = AhubJson.plan(data)
+        assertEquals(listOf("notify"), plan.executables.map { it.name })
+        assertFalse(PlanText.full(plan).contains("MCP server tracker"))
+    }
+
+    @Test
     fun `recognises a plan blocked by the scan`() {
         val plan = AhubJson.plan(data("plan-blocked"))
         assertTrue(plan.scanBlocked)

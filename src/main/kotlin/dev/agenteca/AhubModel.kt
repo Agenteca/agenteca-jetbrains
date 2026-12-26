@@ -148,7 +148,8 @@ object AhubJson {
             files = files,
             removals = removals,
             configs = configs,
-            executables = data.arr("executables").objects().map {
+            // Without those of the packages already in place, which this plan does not touch.
+            executables = data.arr("executables").objects().filter { !it.bool("alreadyInstalled") }.map {
                 PlanExecutable(it.str("kind") ?: "", it.str("target") ?: "", it.str("name") ?: "", it.str("detail") ?: "", it.str("command") ?: "")
             },
             findings = scan.arr("findings").objects().map {

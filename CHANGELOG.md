@@ -5,6 +5,11 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+### Fixed
+
+- Before installing or removing an extension, "It connects your assistant to 5 online services" no longer counts those of the other extensions of the project.
+- In a project received from someone else, the programs and online services that are not on this computer yet are listed before installing.
+
 ## [0.6.6] - 2026-12-26
 
 ### Fixed
