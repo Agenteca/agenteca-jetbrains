@@ -5,6 +5,12 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-26
+
+### Fixed
+
+- The files that a skill or a command points to outside its own folder are installed with it: the assistant was sent to files that were not there. Fifteen extensions of the catalog had this problem (`ahub` 0.8.5).
+
 ## [0.6.5] - 2026-12-26
 
 ### Added
