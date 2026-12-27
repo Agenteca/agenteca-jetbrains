@@ -1,5 +1,6 @@
 package dev.agenteca
 
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /** Runs a process and returns its standard output. Abstract so that it can be tested without an IDE. */
@@ -51,7 +52,9 @@ class AhubCli(private val command: () -> List<String>, private val workDir: Stri
         data(listOf("packs", ref.substringBefore('@')) + ref.substringAfter('@', "").let { if (it.isEmpty()) emptyList() else listOf("--registry", it) })
     /** [pack]: the pack, `name@registry`, the packages were chosen in: it says how to install them. */
     fun planData(kind: ChangeKind, packages: List<String>, tools: List<String>, overwrite: List<String>, pack: String? = null): JsonObject =
-        data(listOf(kind.command) + asked(packages, pack) + "--dry-run" + changeArgs(tools, overwrite))
+        call(listOf(kind.command) + asked(packages, pack) + "--dry-run" + changeArgs(tools, overwrite)).let { envelope ->
+            AhubJson.dataOrThrow(envelope).apply { add("notes", JsonArray().apply { envelope.notes.forEach(::add) }) }
+        }
     fun applyData(kind: ChangeKind, packages: List<String>, planHash: String, tools: List<String>, overwrite: List<String>, pack: String? = null): Applied {
         val envelope = call(listOf(kind.command) + asked(packages, pack) + listOf("--yes", "--expect-plan", planHash) + changeArgs(tools, overwrite))
         return Applied(AhubJson.dataOrThrow(envelope), envelope.notices)

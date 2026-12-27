@@ -361,6 +361,7 @@ object WebModel {
                 parsed.executables.filter { it.command.isNotBlank() }.map { e -> run(if (e.kind == "hook") "hook" else "mcp", e.name, "${e.command} (${e.target}, ${e.detail})") }.distinct().forEach(::add) })
             add("scan", scan(plan.obj("scan")))
             add("conflicts", strings(parsed.conflicts))
+            add("notes", plan.arr("notes"))
             addProperty("empty", !parsed.hasChanges)
         }
     }

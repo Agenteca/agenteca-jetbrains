@@ -364,6 +364,7 @@
       "ul",
       { class: "says" },
       ...lines.filter(([, n]) => n > 0).map(([text, n]) => h("li", {}, plural(text, n))),
+      ...plan.notes.map((x) => h("li", {}, x)),
       plan.kind === "remove" ? null : h("li", {}, s.noScript)
     );
   }

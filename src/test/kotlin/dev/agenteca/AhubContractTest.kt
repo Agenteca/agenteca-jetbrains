@@ -29,10 +29,12 @@ class AhubContractTest {
         val envelope = AhubJson.parseEnvelope(
             """{"schemaVersion":"1.0","command":"add","ok":true,"data":{},"error":null,"warnings":[
               {"code":"INSTALL_COUNT_NOTICE","message":"Agenteca counts installs anonymously."},
+              {"code":"RENAMED_NOTICE","message":"renamed"},
               {"code":"CONFIG_ENTRY_SKIPPED","message":"skipped"}
             ]}""",
         )
-        assertEquals(listOf("Agenteca counts installs anonymously.", "skipped"), envelope.warnings)
+        assertEquals(listOf("Agenteca counts installs anonymously.", "renamed", "skipped"), envelope.warnings)
+        // Only this one comes with a way to turn the counts off.
         assertEquals(listOf("Agenteca counts installs anonymously."), envelope.notices)
     }
 
