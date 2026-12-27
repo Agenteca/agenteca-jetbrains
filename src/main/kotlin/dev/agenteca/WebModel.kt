@@ -64,7 +64,13 @@ object WebModel {
 
     /** Identity ahub gives to a package once installed, from its source in a catalog. */
     fun catalogIdentity(source: String): String {
-        val bare = source.substringBefore('#').replace(Regex("^https?://"), "").removeSuffix(".git").lowercase()
+        val bare = source.substringBefore('#')
+            .replace(Regex("^(https?|ssh)://([^/@]*@)?"), "")
+            .replace(Regex("^git@([^/:]+):"), "$1/")
+            .replace(Regex("^([^/:]+):\\d+/"), "$1/")
+            // Followed by a folder, where a GitLab subgroup needs it to say where the repository ends.
+            .replace(Regex("\\.git(?=/|$)"), "")
+            .lowercase()
         if (Regex("^(\\.{0,2}/|~|[a-z]:)").containsMatchIn(bare)) return "local:$bare"
         return if (Regex("^[^/]*\\.[^/]*/").containsMatchIn(bare)) bare else "github.com/$bare"
     }

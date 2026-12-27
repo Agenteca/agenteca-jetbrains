@@ -196,4 +196,13 @@ class WebModelTest {
         val docs = WebModel.catalogCards(search, null, emptyList(), "documents").map { it.asJsonObject.get("name").asString }
         assertEquals(listOf("pdf", "docx"), docs)
     }
+
+    @Test
+    fun `the package of a private repository is known whatever its address says`() {
+        for (source in listOf(
+            "git.example.com/acme/team/tools.git/skills/pdf#v1",
+            "https://git.example.com:8443/acme/team/tools.git/skills/pdf",
+            "ssh://git@git.example.com:7999/acme/team/tools.git/skills/pdf",
+        )) assertEquals("git.example.com/acme/team/tools/skills/pdf", WebModel.catalogIdentity(source))
+    }
 }

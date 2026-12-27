@@ -5,9 +5,18 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-27
+
+### Added
+
+- The private catalogs of a server you added to `ahub`: once signed in to it (`ahub login --registry <name>`, in a terminal), its extensions appear with those of the public catalog (`ahub` 0.10.2).
+
 ### Fixed
 
 - Two packages with a skill, a command or an agent of the same name install together: the second one gets another name (`setup` becomes `kit-setup`), said before you install. Until now, `ahub` refused them, so that some packs could not be installed with everything they offer.
+- Extensions kept in a private repository install with the sign-ins that git has already saved on the computer. When there is none, the message says what to do.
+- Repositories in a GitLab subgroup, in Azure DevOps or on a Bitbucket server of a company were not found.
+- The page of an installed extension that came from a private repository opens, and the catalog shows it as installed.
 
 ## [0.7.0] - 2026-12-26
 
