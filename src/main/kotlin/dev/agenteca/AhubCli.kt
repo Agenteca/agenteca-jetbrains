@@ -2,10 +2,14 @@ package dev.agenteca
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import java.util.concurrent.CompletableFuture
 
 /** Runs a process and returns its standard output. Abstract so that it can be tested without an IDE. */
 fun interface ProcessRunner {
     fun run(command: List<String>, workDir: String): String
+
+    /** For a command that waits for the user, several minutes if need be: gives up as soon as [stopped] is complete. */
+    fun runUntil(command: List<String>, workDir: String, stopped: CompletableFuture<Unit>): String = run(command, workDir)
 }
 
 enum class ChangeKind(val command: String) {
@@ -43,7 +47,8 @@ class AhubCli(private val command: () -> List<String>, private val workDir: Stri
     // Raw data of the contract, for the web interface (see WebModel).
     fun listData(): JsonObject = data(listOf("list"))
     fun outdatedData(): JsonObject = data(listOf("outdated"))
-    fun searchData(query: String): JsonObject = data(listOf("search") + query.split(" ").filter(String::isNotBlank))
+    /** `unread` is added to the results: why a private space of the user could not be read. */
+    fun searchData(query: String): JsonObject = withUnread(call(listOf("search") + query.split(" ").filter(String::isNotBlank)))
     fun infoData(ref: String): JsonObject = data(listOf("info", ref, "--files"))
     /** The packs of the catalogs: ready-made sets of packages for a job. */
     fun packsData(): JsonObject = data(listOf("packs"))
@@ -53,12 +58,42 @@ class AhubCli(private val command: () -> List<String>, private val workDir: Stri
     /** [pack]: the pack, `name@registry`, the packages were chosen in: it says how to install them. */
     fun planData(kind: ChangeKind, packages: List<String>, tools: List<String>, overwrite: List<String>, pack: String? = null): JsonObject =
         call(listOf(kind.command) + asked(packages, pack) + "--dry-run" + changeArgs(tools, overwrite)).let { envelope ->
-            AhubJson.dataOrThrow(envelope).apply { add("notes", JsonArray().apply { envelope.notes.forEach(::add) }) }
+            // `held`: what a private space of the user holds back, not updated or not for one more tool.
+            // `notes`: what else to know before agreeing, such as the names that change.
+            fun said(codes: Set<String>) = envelope.coded.filter { it.code in codes }.map { it.message }
+            with(with(AhubJson.dataOrThrow(envelope), "held", said(HELD)), "notes", said(NOTES))
         }
     fun applyData(kind: ChangeKind, packages: List<String>, planHash: String, tools: List<String>, overwrite: List<String>, pack: String? = null): Applied {
         val envelope = call(listOf(kind.command) + asked(packages, pack) + listOf("--yes", "--expect-plan", planHash) + changeArgs(tools, overwrite))
         return Applied(AhubJson.dataOrThrow(envelope), envelope.notices)
     }
+
+    /** The account of the user and their private spaces. Without [ask], only the servers where there was one are asked. */
+    fun spacesData(ask: Boolean = false): JsonObject = withUnread(call(if (ask) listOf("spaces") else listOf("spaces", "--known")))
+
+    /** A code to enter on GitHub; [finishLogin] then waits for the agreement of the user. */
+    fun beginLogin(): JsonObject =
+        data(listOf("login", "--begin")).getAsJsonObject("code") ?: throw AhubException("INTERNAL", Texts.t("error.unknown"))
+    fun finishLogin(stopped: CompletableFuture<Unit>) {
+        AhubJson.dataOrThrow(AhubJson.parseEnvelope(runner.runUntil(command() + listOf("login", "--finish", "--json"), workDir, stopped)))
+    }
+    fun logout(registry: String?) {
+        data(listOf("logout") + (if (registry == null) emptyList() else listOf("--registry", registry)))
+    }
+
+    private fun with(data: JsonObject, key: String, values: List<String>) = data.apply { add(key, JsonArray().apply { values.forEach(::add) }) }
+
+    private fun withUnread(envelope: Envelope): JsonObject = with(
+        AhubJson.dataOrThrow(envelope),
+        "unread",
+        envelope.coded.mapNotNull {
+            when (it.code) {
+                "SIGN_IN_EXPIRED" -> Texts.t("web.signInExpired")
+                "SPACE_NOT_READ" -> Texts.t("web.spaceNotRead", it.message)
+                else -> null
+            }
+        },
+    )
 
     /** Turns the anonymous install counts of ahub on or off. */
     fun setInstallCount(on: Boolean) {
@@ -78,4 +113,9 @@ class AhubCli(private val command: () -> List<String>, private val workDir: Stri
     /** Applies the exact plan that the user has just approved; refused if the content changed since. */
     fun apply(kind: ChangeKind, packages: List<String>, planHash: String, tools: List<String> = emptyList(), overwrite: List<String> = emptyList()): Plan =
         AhubJson.plan(data(listOf(kind.command) + packages + listOf("--yes", "--expect-plan", planHash) + changeArgs(tools, overwrite)))
+
+    private companion object {
+        val HELD = setOf("UPDATE_NOT_ACCEPTED", "TARGET_NOT_ACCEPTED")
+        val NOTES = setOf("RENAMED_NOTICE")
+    }
 }

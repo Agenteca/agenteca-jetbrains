@@ -1,6 +1,8 @@
 package dev.agenteca
 
+import java.util.concurrent.CompletableFuture
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -56,6 +58,42 @@ class AhubCliTest {
         assertEquals(listOf("version", "list", "outdated", "search", "info"), calls.map { it[1] })
         assertEquals(listOf("/opt/ahub", "search", "relecture", "de", "code", "--json"), calls[3])
         assertEquals(listOf("/opt/ahub", "info", "demo-pack@tests", "--files", "--json"), calls[4])
+    }
+
+    @Test
+    fun `asks for the private spaces, signs in in two steps, and gives up when told to`() {
+        val answers = ArrayDeque(
+            listOf(
+                """{"accounts":[],"spaces":[]}""", """{"accounts":[],"spaces":[]}""",
+                """{"code":{"userCode":"ABCD-1234","verificationUri":"https://github.com/login/device","expiresAt":""}}""", "{}", "{}",
+            ),
+        )
+        val warnings = """[{"code":"SIGN_IN_EXPIRED","message":"x"},{"code":"SPACE_NOT_READ","message":"timeout"},{"code":"OTHER","message":"y"}]"""
+        var waited: CompletableFuture<Unit>? = null
+        val runner = object : ProcessRunner {
+            override fun run(command: List<String>, workDir: String): String {
+                calls += command
+                return """{"schemaVersion":"1.8","command":"x","ok":true,"data":${answers.removeFirst()},"warnings":$warnings,"error":null}"""
+            }
+            override fun runUntil(command: List<String>, workDir: String, stopped: CompletableFuture<Unit>): String {
+                waited = stopped
+                return run(command, workDir)
+            }
+        }
+        val cli = AhubCli({ listOf("ahub") }, "/projet", runner)
+        // By itself, the plugin asks no server about someone who had no space there.
+        val unread = cli.spacesData().getAsJsonArray("unread").map { it.asString }
+        assertEquals(listOf("Your sign-in is no longer valid: sign in again to use your private space.", "Your private space cannot be reached: timeout"), unread)
+        cli.spacesData(ask = true)
+        assertEquals("ABCD-1234", cli.beginLogin().get("userCode").asString)
+        val stop = CompletableFuture<Unit>()
+        cli.finishLogin(stop)
+        assertSame(stop, waited)
+        cli.logout("agenteca")
+        assertEquals(
+            listOf("spaces --known", "spaces", "login --begin", "login --finish", "logout --registry agenteca"),
+            calls.map { it.drop(1).dropLast(1).joinToString(" ") },
+        )
     }
 
     @Test

@@ -10,6 +10,7 @@ import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.ToolWindow
@@ -22,6 +23,8 @@ import com.intellij.ui.jcef.JBCefJSQuery
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import java.awt.Color
+import java.awt.datatransfer.StringSelection
+import java.util.concurrent.CompletableFuture
 import javax.swing.JComponent
 
 /*
@@ -130,6 +133,10 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
     private var installed = JsonArray()
     private var updates = JsonArray()
     private var warnings = JsonArray()
+
+    /** What the private spaces of the user let them install from the public catalog. */
+    private var limits = JsonArray()
+    private var login: String? = null
     private var loadId = 0
 
     val component: JComponent get() = page.component
@@ -148,6 +155,8 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             add("installed", installed)
             add("updates", updates)
             add("warnings", warnings)
+            add("limits", limits)
+            login?.let { addProperty("login", it) }
         }
         page.post(JsonObject().apply { addProperty("type", "sidebar"); add("state", state) })
     }
@@ -161,9 +170,11 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
         // A search typed before the first list came: the installed ones need it for their clear names.
         val needsAll = q.isNotBlank() && entries.isEmpty()
         // The packs come last and may fail alone: the rest works without them.
-        offUi({ Triple(runCatching { cli.listData() }, runCatching { cli.outdatedData() }, runCatching { cli.searchData(q) }) to (runCatching { cli.packsData() }.getOrNull() to if (needsAll) runCatching { cli.searchData("") }.getOrNull() else null) }) { outcome ->
+        offUi({ Triple(runCatching { cli.listData() }, runCatching { cli.outdatedData() }, runCatching { cli.searchData(q) }) to (runCatching { cli.packsData() }.getOrNull() to if (needsAll) runCatching { cli.searchData("") }.getOrNull() else null) to runCatching { cli.spacesData() }.getOrNull() }) { outcome ->
             if (id != loadId) return@offUi
-            val (read, others) = outcome.getOrThrow()
+            val (lists, account) = outcome.getOrThrow()
+            val (read, others) = lists
+            login = WebModel.login(account)
             val (packsRead, whole) = others
             val (list, outdated, search) = read
             packs = WebModel.packCards(packsRead)
@@ -179,6 +190,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             if (usages.none { it.asJsonObject.get("tag")?.asString == usage }) usage = null
             catalog = lastSearch?.let { WebModel.catalogCards(it, lastList, t, usage) } ?: JsonArray()
             warnings = WebModel.warnings(search.getOrNull())
+            limits = WebModel.limits(search.getOrNull())
             loading = false
             post()
         }
@@ -225,6 +237,8 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
                 val title = packs.map { it.asJsonObject }.firstOrNull { it.get("ref")?.asString == ref }?.get("title")?.asString
                 open(OpenRequest(PACK + ref, title ?: ref))
             }
+            "account" -> open(OpenRequest(ACCOUNT, Texts.t("web.account")))
+            "signIn" -> open(OpenRequest(ACCOUNT, Texts.t("web.account"), action = SIGN_IN))
             "updateAll" -> open(OpenRequest(ALL_PACKAGES, Texts.t("title.updateAll"), action = "update"))
             "openWeb" -> m.get("url")?.asString?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let(BrowserUtil::browse)
         }
@@ -235,6 +249,127 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
 
         /** Start of the reference of a pack, among those of the packages. */
         const val PACK = "pack:"
+
+        /** The account of the user and their private spaces, in place of a package. */
+        const val ACCOUNT = "account:"
+        const val SIGN_IN = "signIn"
+    }
+}
+
+/** What the tool window shows in a tab of its own. */
+interface TabController {
+    val component: JComponent
+    fun open(action: String?)
+
+    /** Someone signed in or out: what is shown, or can be installed, may no longer be the same. */
+    fun accountChanged() {}
+}
+
+/** The account of the user and their private spaces: signing in, signing out, looking for new spaces. */
+class AccountController(parent: Disposable, private val cli: AhubCli, private val onChanged: () -> Unit) : TabController {
+    /** A sign-in under way: the code shown to the user, until they agree on GitHub or give up. */
+    private class Signing {
+        val stopped = CompletableFuture<Unit>()
+        var code: JsonObject? = null
+    }
+
+    private val page = WebPage(parent, "panel", ::receive)
+    private val state = JsonObject().apply { addProperty("title", Texts.t("web.account")) }
+    private var signing: Signing? = null
+    private var readId = 0
+
+    override val component: JComponent get() = page.component
+
+    init {
+        Disposer.register(parent) { stop() }
+    }
+
+    private fun post() = page.post(JsonObject().apply { addProperty("type", "panel"); add("state", state) })
+
+    private fun set(busy: String? = null, error: String? = null, account: JsonObject? = state.getAsJsonObject("account")) {
+        for ((key, value) in listOf("busy" to busy, "error" to error)) if (value == null) state.remove(key) else state.addProperty(key, value)
+        if (account != null) state.add("account", account)
+        post()
+    }
+
+    override fun open(action: String?) = if (action == SidebarController.SIGN_IN) signIn() else load()
+
+    /** [ask]: every server signed in to is asked for spaces, not only those where there was one. */
+    private fun load(ask: Boolean = false, done: () -> Unit = {}) {
+        val id = ++readId
+        set(busy = if (ask) Texts.t("web.readingSpaces") else Texts.t("web.loading"))
+        offUi({ cli.spacesData(ask) }) { outcome ->
+            if (id == readId)
+                outcome.onSuccess { set(account = WebModel.accountView(it).withCode()) }.onFailure { set(error = errorText(it)) }
+            done()
+        }
+    }
+
+    private fun JsonObject.withCode() = apply {
+        val code = signing?.code
+        if (code == null) remove("code") else add("code", code)
+    }
+
+    private fun signIn() {
+        stop()
+        val current = Signing()
+        signing = current
+        load {
+            offUi({ cli.beginLogin() }) { begun ->
+                if (current.stopped.isDone) return@offUi
+                begun.onFailure { end(it) }.onSuccess { code ->
+                    current.code = JsonObject().apply { add("text", code.get("userCode")); add("url", code.get("verificationUri")) }
+                    set(account = state.getAsJsonObject("account")?.withCode())
+                    offUi({ cli.finishLogin(current.stopped) }) { finished ->
+                        if (!current.stopped.isDone) finished.onFailure { end(it) }.onSuccess {
+                            signing = null
+                            load()
+                            onChanged()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun end(e: Throwable) {
+        signing = null
+        set(
+            error = if (e is AhubException && e.code == "AUTH_REQUIRED") Texts.t("web.signInRefused") else errorText(e),
+            account = state.getAsJsonObject("account")?.withCode(),
+        )
+    }
+
+    /** Stops waiting for GitHub; also when the tab is closed. */
+    private fun stop() {
+        signing?.stopped?.complete(Unit)
+        signing = null
+    }
+
+    private fun receive(m: JsonObject) {
+        when (m.get("type")?.asString) {
+            "ready" -> post()
+            "signIn" -> signIn()
+            "cancelSignIn" -> {
+                stop()
+                load()
+            }
+            "openGitHub" -> signing?.code?.let { code ->
+                CopyPasteManager.getInstance().setContents(StringSelection(code.get("text").asString))
+                code.get("url").asString.takeIf { it.startsWith("https://") }?.let(BrowserUtil::browse)
+            }
+            "signOut" -> {
+                val registry = m.get("registry")?.takeIf { it.isJsonPrimitive }?.asString
+                offUi({ cli.logout(registry) }) { outcome ->
+                    outcome.onFailure { set(error = errorText(it)) }.onSuccess {
+                        load()
+                        onChanged()
+                    }
+                }
+            }
+            "readSpaces" -> load(ask = true, done = onChanged)
+            "openWeb" -> m.get("url")?.asString?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let(BrowserUtil::browse)
+        }
     }
 }
 
@@ -243,8 +378,9 @@ class PackageController(
     parent: Disposable,
     private val cli: AhubCli,
     request: OpenRequest,
+    private val signIn: () -> Unit,
     private val onChanged: () -> Unit,
-) {
+) : TabController {
     private val ref = request.ref
     private val title = request.title
     private val webUrl = request.webUrl
@@ -267,7 +403,7 @@ class PackageController(
     /** In a pack, the packages left ticked. */
     private var chosen: List<String> = emptyList()
 
-    val component: JComponent get() = page.component
+    override val component: JComponent get() = page.component
 
     private fun set(vararg changes: Pair<String, Any?>) {
         for ((k, v) in changes) when (v) {
@@ -280,6 +416,15 @@ class PackageController(
         page.post(JsonObject().apply { addProperty("type", "panel"); add("state", state) })
     }
 
+    private fun fail(e: Throwable) {
+        val signIn = e is AhubException && e.code == "AUTH_REQUIRED"
+        set("busy" to null, "error" to if (signIn) Texts.t("web.signInNeeded") else errorText(e), "signIn" to if (signIn) true else null)
+    }
+
+    override fun accountChanged() {
+        if (ref != SidebarController.ALL_PACKAGES && !state.has("plan") && !state.has("busy")) open(null)
+    }
+
     private fun startPending() {
         if (!ready || !read) return
         pendingAction?.let { start(it) }
@@ -287,7 +432,7 @@ class PackageController(
     }
 
     /** Shows the package, then computes the plan of [action] if one was asked. */
-    fun open(action: String?) {
+    override fun open(action: String?) {
         pendingAction = action
         read = ref == SidebarController.ALL_PACKAGES
         if (read) return startPending()
@@ -298,8 +443,8 @@ class PackageController(
                 val known = info.get("identity")?.asString
                 val there = WebModel.installedAs(list, known ?: "", ref)
                 identity = there ?: known
-                set("busy" to null, "error" to null, "pkg" to WebModel.packageView(info, ref, there != null, webUrl))
-            }.onFailure { e -> set("busy" to null, "error" to errorText(e)) }
+                set("busy" to null, "error" to null, "signIn" to null, "pkg" to WebModel.packageView(info, ref, there != null, webUrl))
+            }.onFailure(::fail)
             read = true
             startPending()
         }
@@ -353,7 +498,7 @@ class PackageController(
             outcome.onSuccess { plan -> set("busy" to null, "plan" to WebModel.planView(kind.command, plan)) }
                 .onFailure { e ->
                     if (e is AhubException && e.code == "NO_TARGET") set("busy" to null, "plan" to null, "chooseTools" to true)
-                    else set("busy" to null, "error" to errorText(e))
+                    else fail(e)
                 }
         }
     }
@@ -370,7 +515,7 @@ class PackageController(
                 set("busy" to null, "plan" to null, "done" to PlanText.done(kind, titles()))
                 if (state.has("pack")) openPack()
                 onChanged()
-            }.onFailure { e -> set("busy" to null, "error" to errorText(e)) }
+            }.onFailure(::fail)
         }
     }
 
@@ -405,6 +550,7 @@ class PackageController(
                 overwrite = state.getAsJsonObject("plan")?.getAsJsonArray("conflicts")?.map { it.asString } ?: emptyList()
                 start(kind.command.replace("add", "install"))
             }
+            "signIn" -> signIn()
             "cancel" -> {
                 overwrite = emptyList()
                 set("plan" to null, "chooseTools" to null, "error" to null)
@@ -416,7 +562,7 @@ class PackageController(
 
 /** The tool window with the web interface: the catalog, and one closeable tab per package opened. */
 class AgentecaWebUi(private val project: Project, private val toolWindow: ToolWindow, private val cli: AhubCli) {
-    private val opened = mutableMapOf<String, Pair<Content, PackageController>>()
+    private val opened = mutableMapOf<String, Pair<Content, TabController>>()
     private lateinit var sidebar: SidebarController
 
     fun install() {
@@ -425,6 +571,8 @@ class AgentecaWebUi(private val project: Project, private val toolWindow: ToolWi
         val main = factory.createContent(sidebar.component, Texts.t("tab.catalog"), false).apply { isCloseable = false }
         toolWindow.contentManager.addContent(main)
     }
+
+    private fun signIn() = openPackage(OpenRequest(SidebarController.ACCOUNT, Texts.t("web.account"), action = SidebarController.SIGN_IN))
 
     private fun openPackage(request: OpenRequest) {
         val manager = toolWindow.contentManager
@@ -435,7 +583,10 @@ class AgentecaWebUi(private val project: Project, private val toolWindow: ToolWi
         }
         val disposable = Disposer.newDisposable("Agenteca package $ref")
         Disposer.register(toolWindow.disposable, disposable)
-        val controller = PackageController(disposable, cli, request) { sidebar.load() }
+        val controller = if (ref == SidebarController.ACCOUNT) AccountController(disposable, cli) {
+            sidebar.load()
+            opened.values.forEach { (_, tab) -> tab.accountChanged() }
+        } else PackageController(disposable, cli, request, ::signIn) { sidebar.load() }
         val content = ContentFactory.getInstance().createContent(controller.component, request.title, false).apply {
             isCloseable = true
             setDisposer {

@@ -14,6 +14,9 @@ const val SUPPORTED_SCHEMA_MAJOR = "1"
 
 class AhubException(val code: String, message: String) : Exception(message)
 
+/** A warning of ahub: its code, and its message in the language of the IDE. */
+data class AhubWarning(val code: String, val message: String)
+
 /** `notices`: messages meant for the user, such as the one about anonymous install counts. */
 data class Envelope(
     val command: String,
@@ -23,8 +26,7 @@ data class Envelope(
     val errorCode: String?,
     val errorMessage: String?,
     val notices: List<String> = emptyList(),
-    /** What else to know before agreeing to a plan, such as the names that change. */
-    val notes: List<String> = emptyList(),
+    val coded: List<AhubWarning> = emptyList(),
 )
 
 /** Result of an applied plan, with the notices of ahub to show to the user. */
@@ -66,9 +68,6 @@ private fun JsonArray.objects(): List<JsonObject> = filter(JsonElement::isJsonOb
 private fun JsonArray.strings(): List<String> = filter(JsonElement::isJsonPrimitive).map { it.asString }
 
 object AhubJson {
-    private fun said(root: JsonObject, code: String): List<String> =
-        root.arr("warnings").objects().filter { it.str("code") == code }.mapNotNull { it.str("message") }
-
     /** Parses the standard output of "ahub … --json". */
     fun parseEnvelope(stdout: String): Envelope {
         val root = try {
@@ -88,8 +87,10 @@ object AhubJson {
             warnings = root.arr("warnings").objects().mapNotNull { it.str("message") },
             errorCode = error?.str("code"),
             errorMessage = error?.str("message"),
-            notices = said(root, "INSTALL_COUNT_NOTICE"),
-            notes = said(root, "RENAMED_NOTICE"),
+            notices = root.arr("warnings").objects()
+                .filter { it.str("code") == "INSTALL_COUNT_NOTICE" }
+                .mapNotNull { it.str("message") },
+            coded = root.arr("warnings").objects().map { AhubWarning(it.str("code") ?: "", it.str("message") ?: "") },
         )
     }
 
@@ -124,7 +125,7 @@ object AhubJson {
         val name = r.str("name") ?: ""
         val title = r.str("title")?.takeIf { it.isNotBlank() }
         PackageRow(
-            ref = "$name@${r.str("registry")}",
+            ref = r.str("reference") ?: "$name@${r.str("registry")}",
             name = title ?: name,
             detail = listOfNotNull(name.takeIf { title != null }, r.str("version"), r.arr("tools").strings().joinToString(", ").ifEmpty { null }).joinToString(" · "),
             tooltip = r.str("description") ?: Texts.t("row.noDescription"),

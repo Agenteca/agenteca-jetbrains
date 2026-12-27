@@ -33,6 +33,7 @@ object WebModel {
         webUrl: String? = null,
         popularity: JsonObject? = null,
         title: String? = null,
+        space: String? = null,
     ) =
         JsonObject().apply {
             addProperty("ref", ref)
@@ -42,6 +43,7 @@ object WebModel {
             addProperty("meta", meta)
             add("tools", strings(tools.filter { it in toolIds }))
             if (webUrl != null && Regex("^https?://").containsMatchIn(webUrl)) addProperty("webUrl", webUrl)
+            space?.let { addProperty("space", it) }
             popularity?.entrySet()?.forEach { (k, v) -> add(k, v) }
             addProperty("action", action)
         }
@@ -64,6 +66,8 @@ object WebModel {
 
     /** Identity ahub gives to a package once installed, from its source in a catalog. */
     fun catalogIdentity(source: String): String {
+        // A package of a private space: its source is already its identity.
+        if (source.startsWith("space:")) return source.lowercase()
         val bare = source.substringBefore('#')
             .replace(Regex("^(https?|ssh)://([^/@]*@)?"), "")
             .replace(Regex("^git@([^/:]+):"), "$1/")
@@ -74,6 +78,9 @@ object WebModel {
         if (Regex("^(\\.{0,2}/|~|[a-z]:)").containsMatchIn(bare)) return "local:$bare"
         return if (Regex("^[^/]*\\.[^/]*/").containsMatchIn(bare)) bare else "github.com/$bare"
     }
+
+    /** What ahub takes to install a result of a search. */
+    private fun catalogRef(r: JsonObject): String = r.str("reference") ?: "${r.str("name")}@${r.str("registry")}"
 
     /** Reference of an installed package, as ahub takes it back. */
     private fun installedRef(p: JsonObject): String {
@@ -103,8 +110,8 @@ object WebModel {
     fun entries(catalog: JsonObject?): Map<String, Entry> =
         catalog?.arr("results")?.objects().orEmpty()
             .mapNotNull { r ->
-                val name = r.str("name") ?: return@mapNotNull null
-                r.str("source")?.let { catalogIdentity(it) to Entry("$name@${r.str("registry")}", titleOf(r), r.str("webUrl")) }
+                if (r.str("name") == null) return@mapNotNull null
+                r.str("source")?.let { catalogIdentity(it) to Entry(catalogRef(r), titleOf(r), r.str("webUrl")) }
             }
             .toMap()
 
@@ -153,7 +160,7 @@ object WebModel {
             val name = r.str("name") ?: continue
             add(
                 card(
-                    ref = "$name@${r.str("registry")}",
+                    ref = catalogRef(r),
                     name = name,
                     description = r.str("description") ?: Texts.t("row.noDescription"),
                     // The name of a branch ("main") says nothing in the list.
@@ -163,9 +170,68 @@ object WebModel {
                     webUrl = r.str("webUrl"),
                     popularity = popularity(r),
                     title = titleOf(r),
+                    space = r.obj("space")?.str("name"),
                 ),
             )
         }
+    }
+
+    /** What the private spaces of the user let them install, and how many results are left out for that. */
+    fun limits(search: JsonObject?): JsonArray {
+        val hidden = search?.int("hidden") ?: 0
+        return strings(
+            search?.arr("limits")?.objects().orEmpty().mapIndexed { i, limit ->
+                when {
+                    limit.str("rule") == "nothing" -> Texts.t("web.limitNothing", limit.str("name"))
+                    i == 0 && hidden > 0 -> Texts.t("web.limitAccepted", limit.str("name")) + " " + Texts.t("web.limitHidden", hidden)
+                    else -> Texts.t("web.limitAccepted", limit.str("name"))
+                }
+            },
+        )
+    }
+
+    /** Who is signed in to the official catalog. */
+    fun login(spaces: JsonObject?): String? =
+        spaces?.arr("accounts")?.objects().orEmpty().firstOrNull { it.str("registry") == "agenteca" }?.str("login")
+
+    /** The account of the user: the official server first, then the others with their address. */
+    fun accountView(data: JsonObject): JsonObject = JsonObject().apply {
+        addProperty("signedIn", login(data) != null)
+        data.arr("unread").strings().takeIf { it.isNotEmpty() }?.let { addProperty("problem", it.joinToString(" ")) }
+        add(
+            "accounts",
+            JsonArray().apply {
+                for (a in data.arr("accounts").objects().sortedBy { it.str("registry") != "agenteca" })
+                    add(
+                        JsonObject().apply {
+                            addProperty("login", a.str("login") ?: "")
+                            a.str("registry")?.let { addProperty("registry", it) }
+                            if (a.str("registry") != "agenteca") addProperty("where", a.str("url")?.replace(Regex("^https?://"), "") ?: "")
+                        },
+                    )
+            },
+        )
+        add(
+            "spaces",
+            JsonArray().apply {
+                for (s in data.arr("spaces").objects())
+                    add(
+                        JsonObject().apply {
+                            addProperty("name", s.str("name") ?: "")
+                            addProperty("role", if (s.str("role") == "admin") Texts.t("web.roleAdmin") else Texts.t("web.roleMember"))
+                            addProperty(
+                                "rule",
+                                when (s.str("publicCatalog")) {
+                                    "everything" -> Texts.t("web.ruleEverything")
+                                    "accepted" -> Texts.t("web.ruleAccepted")
+                                    else -> Texts.t("web.ruleNothing")
+                                },
+                            )
+                            s.str("webUrl")?.takeIf { Regex("^https?://").containsMatchIn(it) }?.let { addProperty("webUrl", it) }
+                        },
+                    )
+            },
+        )
     }
 
     /** The packs of the catalogs, as lines of the list. */
@@ -266,7 +332,7 @@ object WebModel {
     }
 
     fun warnings(search: JsonObject?): JsonArray =
-        strings(search?.arr("failures")?.objects()?.map { "${it.str("registry")}: ${it.str("message")}" }.orEmpty())
+        strings(search?.arr("unread")?.strings().orEmpty() + search?.arr("failures")?.objects()?.map { "${it.str("registry")}: ${it.str("message")}" }.orEmpty())
 
     private fun scan(scan: JsonObject?): JsonObject {
         val s = scan ?: JsonObject()
@@ -317,6 +383,10 @@ object WebModel {
             addProperty("source", info.str("dep") ?: ref)
             info.str("commit")?.let { addProperty("commit", it) }
             (webUrl ?: info.str("webUrl"))?.takeIf { Regex("^https?://").containsMatchIn(it) }?.let { addProperty("webUrl", it) }
+            info.obj("space")?.str("name")?.let { addProperty("space", it) }
+            info.obj("refused")?.let {
+                addProperty("refused", if (it.str("rule") == "nothing") Texts.t("web.refusedNothing", it.str("name")) else Texts.t("web.refusedAccepted", it.str("name")))
+            }
             addProperty("installed", installed)
             add(
                 "contents",
@@ -367,6 +437,7 @@ object WebModel {
                 parsed.executables.filter { it.command.isNotBlank() }.map { e -> run(if (e.kind == "hook") "hook" else "mcp", e.name, "${e.command} (${e.target}, ${e.detail})") }.distinct().forEach(::add) })
             add("scan", scan(plan.obj("scan")))
             add("conflicts", strings(parsed.conflicts))
+            add("held", plan.arr("held"))
             add("notes", plan.arr("notes"))
             addProperty("empty", !parsed.hasChanges)
         }
@@ -445,6 +516,20 @@ object WebModel {
             "tools" to Texts.t("web.tools"),
             "usagesTitle" to Texts.t("web.usagesTitle"),
             "allTools" to Texts.t("web.allTools"),
+            "account" to Texts.t("web.account"),
+            "accountText" to Texts.t("web.accountText"),
+            "signIn" to Texts.t("web.signIn"),
+            "signOut" to Texts.t("web.signOut"),
+            "signedInAs" to Texts.t("web.signedInAs"),
+            "signedInAt" to Texts.t("web.signedInAt"),
+            "codeText" to Texts.t("web.codeText"),
+            "openGitHub" to Texts.t("web.openGitHub"),
+            "codeWait" to Texts.t("web.codeWait"),
+            "spaces" to Texts.t("web.spaces"),
+            "noSpace" to Texts.t("web.noSpace"),
+            "readSpaces" to Texts.t("web.readSpaces"),
+            "openSpace" to Texts.t("web.openSpace"),
+            "fromSpace" to Texts.t("web.fromSpace"),
         ).forEach { (k, v) -> addProperty(k, v) }
     }
 }

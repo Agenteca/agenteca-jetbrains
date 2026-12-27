@@ -3,6 +3,7 @@ package dev.agenteca
 import com.intellij.DynamicBundle
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
+import com.intellij.execution.process.ProcessOutput
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
@@ -12,6 +13,7 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileTypes.PlainTextFileType
+import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
@@ -36,6 +38,7 @@ import com.intellij.ui.jcef.JBCefApp
 import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
 import java.awt.Dimension
+import java.util.concurrent.CompletableFuture
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JList
@@ -43,19 +46,30 @@ import javax.swing.JPanel
 import javax.swing.ListSelectionModel
 
 /** Runs ahub with the environment of a terminal (an ahub set in the settings may rely on its PATH). */
-private val ideRunner = ProcessRunner { command, workDir ->
-    val line = GeneralCommandLine(command)
-        .withWorkDirectory(workDir)
-        .withCharset(Charsets.UTF_8)
-        .withEnvironment("AHUB_LANG", Texts.ahubLanguage)
-        .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-    val output = try {
-        CapturingProcessHandler(line).runProcess(120_000)
-    } catch (e: Exception) {
-        throw AhubException("AHUB_UNAVAILABLE", Texts.t("error.notFound", command.first()))
+private val ideRunner = object : ProcessRunner {
+    override fun run(command: List<String>, workDir: String): String = output(command, workDir) { it.runProcess(120_000) }
+
+    override fun runUntil(command: List<String>, workDir: String, stopped: CompletableFuture<Unit>): String {
+        val waiting = EmptyProgressIndicator()
+        stopped.thenRun(waiting::cancel)
+        // Longer than a sign-in code works.
+        return output(command, workDir) { it.runProcessWithProgressIndicator(waiting, 16 * 60_000) }
     }
-    if (output.isTimeout) throw AhubException("AHUB_TIMEOUT", Texts.t("error.timeout"))
-    output.stdout
+
+    private fun output(command: List<String>, workDir: String, wait: (CapturingProcessHandler) -> ProcessOutput): String {
+        val line = GeneralCommandLine(command)
+            .withWorkDirectory(workDir)
+            .withCharset(Charsets.UTF_8)
+            .withEnvironment("AHUB_LANG", Texts.ahubLanguage)
+            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+        val output = try {
+            wait(CapturingProcessHandler(line))
+        } catch (e: Exception) {
+            throw AhubException("AHUB_UNAVAILABLE", Texts.t("error.notFound", command.first()))
+        }
+        if (output.isTimeout) throw AhubException("AHUB_TIMEOUT", Texts.t("error.timeout"))
+        return output.stdout
+    }
 }
 
 class AgentecaToolWindowFactory : ToolWindowFactory, DumbAware {

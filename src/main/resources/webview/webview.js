@@ -176,6 +176,7 @@
           h(
             "span",
             { class: "meta" },
+            card.space && h("span", { class: "space" }, card.space),
             card.tools.length > 0 && dots(card.tools),
             [card.title && card.name, card.meta].filter(Boolean).join(" \xB7 "),
             ...popularity(card)
@@ -281,6 +282,19 @@
       h(
         "div",
         { class: "pad" },
+        h(
+          "div",
+          { class: "account" },
+          h(
+            "button",
+            {
+              class: "link",
+              title: s.account,
+              onclick: () => vscode.postMessage({ type: state.login ? "account" : "signIn" })
+            },
+            state.login ? format(s.signedInAs, state.login) : s.signIn
+          )
+        ),
         h("div", { class: "search" }, search),
         state.tab === "catalog" && pills,
         state.tab === "catalog" && (state.usages ?? []).length > 1 ? usageChips(state) : null,
@@ -295,6 +309,9 @@
       ),
       state.error ? h("p", { class: "notice danger", role: "alert" }, state.error) : null,
       ...state.warnings.map((w) => h("p", { class: "notice warning" }, w)),
+      ...(state.tab === "catalog" || state.tab === "packs" ? state.limits : []).map(
+        (l) => h("p", { class: "notice" }, l)
+      ),
       state.tab === "updates" && state.updates.length > 1 ? h(
         "div",
         { class: "pad" },
@@ -384,6 +401,7 @@
       "section",
       { class: "plan" },
       h("header", {}, h("b", {}, words.title)),
+      ...plan.held.map((x) => h("p", { class: "notice warning" }, x)),
       plan.empty ? h("p", { class: "pad" }, s.nothingToDo) : h(
         "div",
         { class: "pad" },
@@ -451,6 +469,77 @@
           words.apply
         )
       )
+    );
+  }
+  function accountBlock(account) {
+    const post = (message) => () => vscode.postMessage(message);
+    const code = account.code;
+    return h(
+      "div",
+      {},
+      h(
+        "section",
+        {},
+        account.accounts.length === 0 && !code ? h("p", {}, s.accountText) : null,
+        ...account.accounts.map(
+          (a) => h(
+            "div",
+            { class: "row" },
+            h("b", {}, a.where ? format(s.signedInAt, a.login, a.where) : format(s.signedInAs, a.login)),
+            h("button", { class: "btn", onclick: post({ type: "signOut", registry: a.registry }) }, s.signOut)
+          )
+        ),
+        account.problem ? h("p", { class: "notice warning" }, account.problem) : null,
+        code ? h(
+          "div",
+          {},
+          h("p", {}, s.codeText),
+          h("p", { class: "code" }, code.text),
+          h(
+            "div",
+            { class: "actions" },
+            h(
+              "button",
+              { class: "btn accent", onclick: post({ type: "openGitHub" }) },
+              `${s.openGitHub} \u2197`
+            ),
+            h("button", { class: "btn", onclick: post({ type: "cancelSignIn" }) }, s.cancel)
+          ),
+          h("p", { class: "muted", role: "status" }, s.codeWait)
+        ) : !account.signedIn || account.problem ? h(
+          "div",
+          { class: "actions" },
+          h("button", { class: "btn accent", onclick: post({ type: "signIn" }) }, s.signIn)
+        ) : null
+      ),
+      account.accounts.length > 0 ? h(
+        "section",
+        {},
+        h("h3", {}, s.spaces),
+        account.spaces.length === 0 ? h("p", {}, s.noSpace) : null,
+        ...account.spaces.map(
+          (space) => h(
+            "div",
+            { class: "row" },
+            h(
+              "div",
+              {},
+              h("b", {}, space.name),
+              h("p", { class: "muted" }, `${space.role} \xB7 ${space.rule}`)
+            ),
+            space.webUrl ? h(
+              "button",
+              { class: "btn", onclick: post({ type: "openWeb", url: space.webUrl }) },
+              `${s.openSpace} \u2197`
+            ) : null
+          )
+        ),
+        h(
+          "div",
+          { class: "actions" },
+          h("button", { class: "btn", onclick: post({ type: "readSpaces" }) }, s.readSpaces)
+        )
+      ) : null
     );
   }
   function chooseToolsBlock() {
@@ -577,11 +666,13 @@
           { class: "muted" },
           [pkg.title && pkg.name, pkg.version, pkg.license].filter(Boolean).join(" \xB7 ")
         ),
+        pkg.space ? h("p", { class: "muted" }, format(s.fromSpace, pkg.space)) : null,
         !state.plan && !state.chooseTools && h(
           "div",
           { class: "actions" },
-          pkg.installed ? h("button", { class: "btn", onclick: act("remove") }, s.remove) : h("button", { class: "btn accent", onclick: act("install") }, s.install),
-          pkg.installed && h("button", { class: "btn", onclick: act("update") }, s.update),
+          pkg.installed && h("button", { class: "btn", onclick: act("remove") }, s.remove),
+          !pkg.installed && !pkg.refused && h("button", { class: "btn accent", onclick: act("install") }, s.install),
+          pkg.installed && !pkg.refused && h("button", { class: "btn", onclick: act("update") }, s.update),
           pkg.webUrl && h(
             "button",
             { class: "btn", onclick: () => vscode.postMessage({ type: "openWeb", url: pkg.webUrl }) },
@@ -613,6 +704,7 @@
       )
     ) : null;
     let body = null;
+    if (state.account) body = accountBlock(state.account);
     if (state.pack) body = packBlock(state.pack, () => renderPanel(state));
     if (pkg && panelTab === "overview")
       body = h(
@@ -672,7 +764,17 @@
         { class: "panel" },
         head,
         state.busy ? h("p", { class: "notice", role: "status" }, state.busy) : null,
-        state.error ? h("p", { class: "notice danger", role: "alert" }, state.error) : null,
+        state.error ? h("p", { class: state.signIn ? "notice" : "notice danger", role: "alert" }, state.error) : null,
+        state.signIn ? h(
+          "div",
+          { class: "actions" },
+          h(
+            "button",
+            { class: "btn accent", onclick: () => vscode.postMessage({ type: "signIn" }) },
+            s.signIn
+          )
+        ) : null,
+        pkg?.refused && !state.plan ? h("p", { class: "notice warning" }, pkg.refused) : null,
         state.done ? h("p", { class: "notice ok", role: "status" }, state.done) : null,
         state.chooseTools ? chooseToolsBlock() : null,
         state.plan ? planBlock(state.plan) : null,

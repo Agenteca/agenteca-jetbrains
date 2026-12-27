@@ -365,6 +365,51 @@ button.item {
   align-self: center;
 }
 
+/* --- Account and private spaces ------------------------------------------- */
+
+.account {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+.link {
+  border: 0;
+  padding: 2px 0;
+  background: transparent;
+  color: var(--vscode-textLink-foreground, var(--accent));
+  font-size: 12px;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.item .meta .space {
+  margin-right: 6px;
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+}
+.row p {
+  margin: 2px 0 0;
+}
+.row .btn {
+  flex: none;
+}
+p.code {
+  margin: 8px 0 12px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  user-select: text;
+}
+
 /* --- Package panel -------------------------------------------------------- */
 
 .panel {

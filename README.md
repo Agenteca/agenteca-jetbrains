@@ -16,6 +16,7 @@ An **Agenteca** tool window, on the right, with the same interface as the VS Cod
 
 - **Catalog** tab: a search field, filters by tool, and **Explore**, **Installed** and **Updates** views made of cards (icon, description, tools) with an Install, Update or Remove button.
 - One closeable tab per **package** opened: what it installs, what it can run on your machine (hooks, MCP servers with their exact command), every file, the security check, and a link to its page on the catalog site. The plan of an installation, update or removal is shown and applied there.
+- The **private space** of your company, once you signed in: **Sign in**, at the top of the tool window, shows a code to enter on GitHub. What the space shows you comes first in the list. If the space limits what can be installed from the public catalog, the rest is not shown, and its page says why. **Sign out** removes the sign-in from the computer.
 
 The interface is drawn by the IDE's own browser (JCEF), from the files of `src/main/resources/webview` (built in `agenteca-vscode`, copied by `scripts/sync-webview.sh`). Colours and fonts come from the IDE theme. When the IDE cannot run JCEF, the plugin falls back to plain lists with the same actions and dialogs.
 

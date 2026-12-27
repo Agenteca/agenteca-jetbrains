@@ -74,6 +74,72 @@ class WebModelTest {
         assertEquals("docx@agenteca", row.ref)
     }
 
+    private fun json(text: String): JsonObject = com.google.gson.JsonParser.parseString(text).asJsonObject
+
+    @Test
+    fun `a package of a private space is named as ahub takes it, and known once installed`() {
+        for (source in listOf("space:agenteca.org/acme-1a2b3c4d/12", "space:http://127.0.0.1:18082/acme/12")) {
+            val search = json(
+                """{"results":[{"name":"invoices","registry":"acme-1a2b3c4d","source":"$source","space":{"slug":"acme-1a2b3c4d","name":"Acme"},"reference":"space:acme-1a2b3c4d/12"}]}""",
+            )
+            val list = json("""{"packages":[{"identity":"$source","name":"invoices","direct":true,"source":"space"}]}""")
+            val card = WebModel.catalogCards(search, list, emptyList())[0].asJsonObject
+            assertEquals("space:acme-1a2b3c4d/12", card.get("ref").asString)
+            assertEquals("Acme", card.get("space").asString)
+            assertEquals("installed", card.get("action").asString)
+            assertEquals("install", WebModel.catalogCards(search, null, emptyList())[0].asJsonObject.get("action").asString)
+            assertEquals("space:acme-1a2b3c4d/12", WebModel.installedCards(list, WebModel.entries(search))[0].asJsonObject.get("ref").asString)
+            assertEquals("space:acme-1a2b3c4d/12", AhubJson.catalog(search)[0].ref)
+        }
+    }
+
+    @Test
+    fun `knows the package of a private repository, whatever its address says`() {
+        for ((source, identity) in mapOf(
+            "https://bob@git.example.com:8443/team/x.git" to "git.example.com/team/x",
+            "ssh://git@git.example.com/team/x.git" to "git.example.com/team/x",
+            "git@git.example.com:team/x.git" to "git.example.com/team/x",
+            "gitlab.com/a/b/c.git/skills/y#v1" to "gitlab.com/a/b/c/skills/y",
+            "Acme/Demo" to "github.com/acme/demo",
+        )) assertEquals(identity, WebModel.catalogIdentity(source))
+    }
+
+    @Test
+    fun `says what the private spaces let the user install, and who is signed in`() {
+        val limited = json("""{"results":[],"hidden":390,"unread":["Down."],"limits":[{"space":"acme","name":"Acme","rule":"accepted"},{"space":"b","name":"B","rule":"nothing"}]}""")
+        assertEquals(
+            listOf(
+                "Your private space “Acme” only lets you install the packages it has accepted. Packages not shown: 390.",
+                "Your private space “B” only lets you install its own packages.",
+            ),
+            WebModel.limits(limited).map { it.asString },
+        )
+        assertEquals(listOf("Down."), WebModel.warnings(limited).map { it.asString })
+        assertEquals(0, WebModel.limits(data("search")).size())
+        val account = json(
+            """{"accounts":[{"url":"https://git.example","login":"bob","registry":"git-example"},{"url":"https://agenteca.org","login":"alice","registry":"agenteca"}],
+              "spaces":[{"slug":"s","name":"Acme","role":"member","url":"https://agenteca.org","publicCatalog":"nothing","webUrl":"javascript:alert(1)"}],"unread":["Down."]}""",
+        )
+        assertEquals("alice", WebModel.login(account))
+        assertEquals(
+            json(
+                """{"signedIn":true,"problem":"Down.","accounts":[{"login":"alice","registry":"agenteca"},{"login":"bob","registry":"git-example","where":"git.example"}],
+                  "spaces":[{"name":"Acme","role":"Member","rule":"You can only install the packages of the space."}]}""",
+            ),
+            WebModel.accountView(account),
+        )
+        assertFalse(WebModel.accountView(json("{}")).get("signedIn").asBoolean)
+    }
+
+    @Test
+    fun `the page of a package says which private space it comes from, or which one refuses it`() {
+        val info = data("info").apply { add("space", json("""{"slug":"acme","name":"Acme"}""")) }
+        assertEquals("Acme", WebModel.packageView(info, "x", false, null).get("space").asString)
+        assertFalse(WebModel.packageView(info, "x", false, null).has("refused"))
+        info.add("refused", json("""{"space":"acme","name":"Acme","rule":"accepted"}"""))
+        assertTrue(WebModel.packageView(info, "x", false, null).get("refused").asString.contains("An administrator of the space"))
+    }
+
     @Test
     fun `installed and update cards`() {
         val installed = WebModel.installedCards(data("list"))
