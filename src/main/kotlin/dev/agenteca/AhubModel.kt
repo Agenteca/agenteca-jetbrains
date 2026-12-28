@@ -139,7 +139,9 @@ object AhubJson {
         val packages = data.arr("packages").objects().filter { it.str("change") != "unchanged" }.map {
             "${if (it.str("change") == "added") "+" else "~"} ${it.str("name")} ${it.str("resolvedTag") ?: it.str("version") ?: ""}  (${it.str("identity")})"
         }
-        val removed = data.arr("removedPackages").strings()
+        // Their names came with contract 1.8: in a private space, an identity is only a number.
+        val names = data.arr("removedNames").strings()
+        val removed = data.arr("removedPackages").strings().mapIndexed { i, id -> names.getOrNull(i)?.let { "$it  ($id)" } ?: id }
         val scan = data.obj("scan") ?: JsonObject()
         val summary = scan.obj("summary") ?: JsonObject()
         val result = data.obj("result")

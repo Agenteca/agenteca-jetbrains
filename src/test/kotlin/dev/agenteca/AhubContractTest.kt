@@ -1,5 +1,6 @@
 package dev.agenteca
 
+import com.google.gson.JsonArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -122,6 +123,10 @@ class AhubContractTest {
         val plan = AhubJson.plan(data("plan-remove-conflict"))
         assertEquals(listOf(".claude/skills/hello/SKILL.md"), plan.conflicts)
         assertTrue(PlanText.full(plan).contains("! .claude/skills/hello/SKILL.md   ← edited by hand"))
+        // An ahub older than 0.11 does not give the names of what it removes.
+        assertTrue(PlanText.full(plan).contains("  - local:./pkg"))
+        val named = data("plan-remove-conflict").apply { add("removedNames", JsonArray().apply { add("hello") }) }
+        assertTrue(PlanText.full(AhubJson.plan(named)).contains("  - hello  (local:./pkg)"))
     }
 
     @Test

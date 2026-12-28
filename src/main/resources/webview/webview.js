@@ -757,13 +757,14 @@
     }
     if (pkg && panelTab === "security")
       body = h("div", {}, scanBlock(pkg.scan), h("h3", {}, s.whatRuns), runsList(pkg.runs));
+    const busy = state.busy ? h("p", { class: "notice", role: "status" }, state.busy) : null;
     fill(
       app,
       h(
         "main",
         { class: "panel" },
         head,
-        state.busy ? h("p", { class: "notice", role: "status" }, state.busy) : null,
+        state.account ? null : busy,
         state.error ? h("p", { class: state.signIn ? "notice" : "notice danger", role: "alert" }, state.error) : null,
         state.signIn ? h(
           "div",
@@ -779,14 +780,38 @@
         state.chooseTools ? chooseToolsBlock() : null,
         state.plan ? planBlock(state.plan) : null,
         !state.plan && !state.chooseTools && tabs,
-        !state.plan && !state.chooseTools && body
+        !state.plan && !state.chooseTools && body,
+        state.account ? busy : null
       )
     );
   }
-  window.addEventListener("message", (event) => {
-    const m = event.data;
+  function draw(m) {
     if (m.type === "sidebar" && boot.mode === "sidebar") renderSidebar(m.state);
     if (m.type === "panel" && boot.mode === "panel") renderPanel(m.state);
+  }
+  var pressed;
+  var later;
+  var released = () => {
+    window.clearTimeout(pressed);
+    pressed = void 0;
+    const m = later;
+    later = void 0;
+    if (m) draw(m);
+  };
+  window.addEventListener("pointerdown", (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest("button, a, label, .item")) return;
+    window.clearTimeout(pressed);
+    pressed = window.setTimeout(released, 1e3);
+  });
+  for (const end of ["pointerup", "pointercancel"])
+    window.addEventListener(end, () => {
+      if (pressed === void 0) return;
+      window.clearTimeout(pressed);
+      pressed = window.setTimeout(released, 0);
+    });
+  window.addEventListener("message", (event) => {
+    if (pressed === void 0) draw(event.data);
+    else later = event.data;
   });
   if (boot.mode === "sidebar" && !sidebar) fill(app, h("p", { class: "muted pad" }, s.loading));
   vscode.postMessage({ type: "ready" });

@@ -5,10 +5,17 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-28
+
 ### Added
 
 - The private space of your company: “Sign in”, at the top of the Agenteca tool window, shows a code to enter on GitHub. The packages that the space shows you then appear first in the list, and install like the others.
 - When a private space limits what you can install from the public catalog, the tool window shows only what the space has accepted, and says why another package cannot be installed.
+
+### Fixed
+
+- The full text of a plan gives the name of a removed package, not only its address.
+- A click made just as a page was being refreshed is no longer lost.
 
 ## [0.7.1] - 2026-12-27
 

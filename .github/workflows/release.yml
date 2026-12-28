@@ -37,6 +37,9 @@ jobs:
         if: vars.PUBLISH_JETBRAINS == 'true' && env.PUBLISH_TOKEN != ''
         run: ./gradlew publishPlugin
       - name: GitHub release
-        run: gh release create "$GITHUB_REF_NAME" build/distributions/*.zip --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md." --verify-tag
+        # A release made by hand, with the signed .zip, is left as it is.
+        run: |
+          gh release view "$GITHUB_REF_NAME" --json name >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" build/distributions/*.zip --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md." --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}
