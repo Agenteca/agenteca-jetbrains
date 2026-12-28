@@ -497,7 +497,7 @@
         },
         h("label", { for: "company-address" }, s.companyAddress),
         address,
-        h("button", { class: "btn accent" }, s.signIn)
+        h("button", { class: account.server === void 0 ? "btn" : "btn accent" }, s.signIn)
       )
     );
   }

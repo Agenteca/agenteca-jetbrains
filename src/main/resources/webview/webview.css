@@ -390,9 +390,10 @@ button.item {
 }
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px 16px;
   padding: 6px 0;
 }
 .row p {
@@ -402,7 +403,9 @@ button.item {
   flex: none;
 }
 .row > div {
-  flex: 1;
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .field {
   display: flex;

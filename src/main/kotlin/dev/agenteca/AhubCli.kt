@@ -95,17 +95,19 @@ class AhubCli(private val command: () -> List<String>, private val workDir: Stri
 
     private fun with(data: JsonObject, key: String, values: List<String>) = data.apply { add(key, JsonArray().apply { values.forEach(::add) }) }
 
-    private fun withUnread(envelope: Envelope): JsonObject = with(
-        AhubJson.dataOrThrow(envelope),
-        "unread",
-        envelope.coded.mapNotNull {
+    private fun withUnread(envelope: Envelope): JsonObject {
+        val data = AhubJson.dataOrThrow(envelope)
+        // Said on the line of the account, with a button to sign in again.
+        val said = WebModel.endedAt(data) != null
+        val unread = envelope.coded.mapNotNull {
             when (it.code) {
-                "SIGN_IN_EXPIRED" -> Texts.t("web.signInExpired")
+                "SIGN_IN_EXPIRED" -> if (said) null else Texts.t("web.signInExpired")
                 "SPACE_NOT_READ" -> Texts.t("web.spaceNotRead", it.message)
                 else -> null
             }
-        },
-    )
+        }
+        return with(data, "unread", unread)
+    }
 
     /** Turns the anonymous install counts of ahub on or off. */
     fun setInstallCount(on: Boolean) {
