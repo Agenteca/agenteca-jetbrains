@@ -401,6 +401,26 @@ button.item {
 .row .btn {
   flex: none;
 }
+.row > div {
+  flex: 1;
+}
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+.field input {
+  flex: 1 1 220px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--vscode-input-border, var(--line));
+  border-radius: 4px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+}
 p.code {
   margin: 8px 0 12px;
   font-family: var(--vscode-editor-font-family);

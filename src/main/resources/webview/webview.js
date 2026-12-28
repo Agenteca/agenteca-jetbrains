@@ -290,7 +290,7 @@
             {
               class: "link",
               title: s.account,
-              onclick: () => vscode.postMessage({ type: state.login ? "account" : "signIn" })
+              onclick: () => vscode.postMessage({ type: "account" })
             },
             state.login ? format(s.signedInAs, state.login) : s.signIn
           )
@@ -471,6 +471,36 @@
       )
     );
   }
+  function companyBox(account) {
+    const address = h("input", {
+      id: "company-address",
+      required: true,
+      maxlength: 500,
+      autocomplete: "off",
+      spellcheck: false,
+      placeholder: s.companyExample,
+      value: account.server ?? ""
+    });
+    return h(
+      "section",
+      {},
+      h("h3", {}, s.company),
+      h("p", {}, account.asked ? s.companyAsked : s.companyText),
+      h(
+        "form",
+        {
+          class: "field",
+          onsubmit: (e) => {
+            e.preventDefault();
+            vscode.postMessage({ type: "signIn", server: address.value });
+          }
+        },
+        h("label", { for: "company-address" }, s.companyAddress),
+        address,
+        h("button", { class: "btn accent" }, s.signIn)
+      )
+    );
+  }
   function accountBlock(account) {
     const post = (message) => () => vscode.postMessage(message);
     const code = account.code;
@@ -485,7 +515,17 @@
           (a) => h(
             "div",
             { class: "row" },
-            h("b", {}, a.where ? format(s.signedInAt, a.login, a.where) : format(s.signedInAs, a.login)),
+            h(
+              "div",
+              {},
+              h("b", {}, a.where ? format(s.signedInAt, a.login, a.where) : format(s.signedInAs, a.login)),
+              a.expired ? h("p", {}, s.signInEnded) : null
+            ),
+            a.expired && !code ? h(
+              "button",
+              { class: "btn accent", onclick: post({ type: "signIn", server: a.url }) },
+              s.signInAgain
+            ) : null,
             h("button", { class: "btn", onclick: post({ type: "signOut", registry: a.registry }) }, s.signOut)
           )
         ),
@@ -493,7 +533,7 @@
         code ? h(
           "div",
           {},
-          h("p", {}, s.codeText),
+          h("p", {}, format(s.codeText, code.place)),
           h("p", { class: "code" }, code.text),
           h(
             "div",
@@ -501,17 +541,22 @@
             h(
               "button",
               { class: "btn accent", onclick: post({ type: "openGitHub" }) },
-              `${s.openGitHub} \u2197`
+              `${format(s.openGitHub, code.place)} \u2197`
             ),
             h("button", { class: "btn", onclick: post({ type: "cancelSignIn" }) }, s.cancel)
           ),
-          h("p", { class: "muted", role: "status" }, s.codeWait)
-        ) : !account.signedIn || account.problem ? h(
+          h("p", { class: "muted", role: "status" }, format(s.codeWait, code.place))
+        ) : account.signedIn ? null : h(
           "div",
           { class: "actions" },
-          h("button", { class: "btn accent", onclick: post({ type: "signIn" }) }, s.signIn)
-        ) : null
+          account.accounts.length > 0 ? h("button", { class: "btn", onclick: post({ type: "signIn" }) }, s.signInPublic) : h(
+            "button",
+            { class: account.asked ? "btn" : "btn accent", onclick: post({ type: "signIn" }) },
+            s.signIn
+          )
+        )
       ),
+      code || account.server === void 0 && account.accounts.some((a) => a.where) ? null : companyBox(account),
       account.accounts.length > 0 ? h(
         "section",
         {},

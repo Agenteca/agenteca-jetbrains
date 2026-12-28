@@ -3,6 +3,7 @@ package dev.agenteca
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import java.net.URI
 
 /*
  * Data of the web interface (the same one as the VS Code extension, see resources/webview),
@@ -192,11 +193,19 @@ object WebModel {
 
     /** Who is signed in to the official catalog. */
     fun login(spaces: JsonObject?): String? =
-        spaces?.arr("accounts")?.objects().orEmpty().firstOrNull { it.str("registry") == "agenteca" }?.str("login")
+        spaces?.arr("accounts")?.objects().orEmpty().sortedBy { it.str("registry") != "agenteca" }.firstOrNull()?.str("login")
+
+    /** The site where the user has to sign in again, when there is one. */
+    fun endedAt(spaces: JsonObject): String? =
+        spaces.arr("accounts").objects().firstOrNull { it.get("expired")?.asBoolean == true }?.str("url")
+
+    /** Where a code is entered, in words: GitHub, or the address of the site of a company. */
+    fun codePlace(url: String): String =
+        runCatching { URI(url).authority }.getOrNull().orEmpty().let { if (it == "github.com") "GitHub" else it.ifEmpty { url } }
 
     /** The account of the user: the official server first, then the others with their address. */
     fun accountView(data: JsonObject): JsonObject = JsonObject().apply {
-        addProperty("signedIn", login(data) != null)
+        addProperty("signedIn", data.arr("accounts").objects().any { it.str("registry") == "agenteca" })
         data.arr("unread").strings().takeIf { it.isNotEmpty() }?.let { addProperty("problem", it.joinToString(" ")) }
         add(
             "accounts",
@@ -205,7 +214,9 @@ object WebModel {
                     add(
                         JsonObject().apply {
                             addProperty("login", a.str("login") ?: "")
+                            addProperty("url", a.str("url") ?: "")
                             a.str("registry")?.let { addProperty("registry", it) }
+                            if (a.get("expired")?.asBoolean == true) addProperty("expired", true)
                             if (a.str("registry") != "agenteca") addProperty("where", a.str("url")?.replace(Regex("^https?://"), "") ?: "")
                         },
                     )
@@ -519,6 +530,14 @@ object WebModel {
             "account" to Texts.t("web.account"),
             "accountText" to Texts.t("web.accountText"),
             "signIn" to Texts.t("web.signIn"),
+            "signInPublic" to Texts.t("web.signInPublic"),
+            "signInAgain" to Texts.t("web.signInAgain"),
+            "signInEnded" to Texts.t("web.signInEnded"),
+            "company" to Texts.t("web.company"),
+            "companyText" to Texts.t("web.companyText"),
+            "companyAsked" to Texts.t("web.companyAsked"),
+            "companyAddress" to Texts.t("web.companyAddress"),
+            "companyExample" to Texts.t("web.companyExample"),
             "signOut" to Texts.t("web.signOut"),
             "signedInAs" to Texts.t("web.signedInAs"),
             "signedInAt" to Texts.t("web.signedInAt"),

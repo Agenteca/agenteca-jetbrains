@@ -66,6 +66,8 @@ class AhubCliTest {
             listOf(
                 """{"accounts":[],"spaces":[]}""", """{"accounts":[],"spaces":[]}""",
                 """{"code":{"userCode":"ABCD-1234","verificationUri":"https://github.com/login/device","expiresAt":""}}""", "{}", "{}",
+                """{"url":"https://agenteca.acme.example","code":{"userCode":"WXYZ-5678","verificationUri":"https://agenteca.acme.example/activate","expiresAt":""}}""", "{}",
+                """{"url":"https://-x.example","code":{"userCode":"A","verificationUri":"https://-x.example/activate","expiresAt":""}}""",
             ),
         )
         val warnings = """[{"code":"SIGN_IN_EXPIRED","message":"x"},{"code":"SPACE_NOT_READ","message":"timeout"},{"code":"OTHER","message":"y"}]"""
@@ -85,13 +87,20 @@ class AhubCliTest {
         val unread = cli.spacesData().getAsJsonArray("unread").map { it.asString }
         assertEquals(listOf("Your sign-in is no longer valid: sign in again to use your private space.", "Your private space cannot be reached: timeout"), unread)
         cli.spacesData(ask = true)
-        assertEquals("ABCD-1234", cli.beginLogin().get("userCode").asString)
+        assertEquals("ABCD-1234", cli.beginLogin().text)
         val stop = CompletableFuture<Unit>()
         cli.finishLogin(stop)
         assertSame(stop, waited)
         cli.logout("agenteca")
+        // The site of a company: the second step takes the address that the first one found.
+        val company = cli.beginLogin("agenteca.acme.example")
+        assertEquals("https://agenteca.acme.example/activate", company.url)
+        cli.finishLogin(stop, company.server)
+        // What a person typed is never read as an option.
+        cli.beginLogin("--json")
         assertEquals(
-            listOf("spaces --known", "spaces", "login --begin", "login --finish", "logout --registry agenteca"),
+            listOf("spaces --known", "spaces", "login --begin", "login --finish", "logout --registry agenteca",
+                "login --begin agenteca.acme.example", "login --finish https://agenteca.acme.example", "login --begin https://--json"),
             calls.map { it.drop(1).dropLast(1).joinToString(" ") },
         )
     }

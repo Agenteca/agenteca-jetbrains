@@ -238,7 +238,6 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
                 open(OpenRequest(PACK + ref, title ?: ref))
             }
             "account" -> open(OpenRequest(ACCOUNT, Texts.t("web.account")))
-            "signIn" -> open(OpenRequest(ACCOUNT, Texts.t("web.account"), action = SIGN_IN))
             "updateAll" -> open(OpenRequest(ALL_PACKAGES, Texts.t("title.updateAll"), action = "update"))
             "openWeb" -> m.get("url")?.asString?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let(BrowserUtil::browse)
         }
@@ -267,7 +266,7 @@ interface TabController {
 
 /** The account of the user and their private spaces: signing in, signing out, looking for new spaces. */
 class AccountController(parent: Disposable, private val cli: AhubCli, private val onChanged: () -> Unit) : TabController {
-    /** A sign-in under way: the code shown to the user, until they agree on GitHub or give up. */
+    /** A sign-in under way: the code shown to the user, until they agree or give up. */
     private class Signing {
         val stopped = CompletableFuture<Unit>()
         var code: JsonObject? = null
@@ -276,6 +275,9 @@ class AccountController(parent: Disposable, private val cli: AhubCli, private va
     private val page = WebPage(parent, "panel", ::receive)
     private val state = JsonObject().apply { addProperty("title", Texts.t("web.account")) }
     private var signing: Signing? = null
+
+    /** The site of a company to sign in to, as the user typed it. */
+    private var site: String? = null
     private var readId = 0
 
     override val component: JComponent get() = page.component
@@ -292,7 +294,11 @@ class AccountController(parent: Disposable, private val cli: AhubCli, private va
         post()
     }
 
-    override fun open(action: String?) = if (action == SidebarController.SIGN_IN) signIn() else load()
+    /** To sign in, from a package that could not be read: goes back to the site where the sign-in has ended. */
+    override fun open(action: String?) {
+        if (action != SidebarController.SIGN_IN) return load()
+        offUi({ cli.spacesData() }) { outcome -> signIn(outcome.getOrNull()?.let(WebModel::endedAt)) }
+    }
 
     /** [ask]: every server signed in to is asked for spaces, not only those where there was one. */
     private fun load(ask: Boolean = false, done: () -> Unit = {}) {
@@ -308,21 +314,32 @@ class AccountController(parent: Disposable, private val cli: AhubCli, private va
     private fun JsonObject.withCode() = apply {
         val code = signing?.code
         if (code == null) remove("code") else add("code", code)
+        val server = site
+        if (server == null) remove("server") else addProperty("server", server)
     }
 
-    private fun signIn() {
+    /** Shows a code to enter on GitHub, or on the site of a company ([server]), then waits for the user. */
+    private fun signIn(server: String? = null) {
         stop()
+        site = server
         val current = Signing()
         signing = current
         load {
-            offUi({ cli.beginLogin() }) { begun ->
+            if (current.stopped.isDone) return@load
+            set(busy = Texts.t("web.loading"))
+            offUi({ cli.beginLogin(server) }) { begun ->
                 if (current.stopped.isDone) return@offUi
                 begun.onFailure { end(it) }.onSuccess { code ->
-                    current.code = JsonObject().apply { add("text", code.get("userCode")); add("url", code.get("verificationUri")) }
+                    current.code = JsonObject().apply {
+                        addProperty("text", code.text)
+                        addProperty("url", code.url)
+                        addProperty("place", WebModel.codePlace(code.url))
+                    }
                     set(account = state.getAsJsonObject("account")?.withCode())
-                    offUi({ cli.finishLogin(current.stopped) }) { finished ->
+                    offUi({ cli.finishLogin(current.stopped, code.server) }) { finished ->
                         if (!current.stopped.isDone) finished.onFailure { end(it) }.onSuccess {
                             signing = null
+                            site = null
                             load()
                             onChanged()
                         }
@@ -340,16 +357,17 @@ class AccountController(parent: Disposable, private val cli: AhubCli, private va
         )
     }
 
-    /** Stops waiting for GitHub; also when the tab is closed. */
+    /** Stops waiting for the user; also when the tab is closed. */
     private fun stop() {
         signing?.stopped?.complete(Unit)
         signing = null
+        site = null
     }
 
     private fun receive(m: JsonObject) {
         when (m.get("type")?.asString) {
             "ready" -> post()
-            "signIn" -> signIn()
+            "signIn" -> signIn(m.get("server")?.takeIf { it.isJsonPrimitive }?.asString?.trim())
             "cancelSignIn" -> {
                 stop()
                 load()

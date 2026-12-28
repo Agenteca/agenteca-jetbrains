@@ -3,6 +3,7 @@ package dev.agenteca
 import com.google.gson.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -117,18 +118,26 @@ class WebModelTest {
         assertEquals(listOf("Down."), WebModel.warnings(limited).map { it.asString })
         assertEquals(0, WebModel.limits(data("search")).size())
         val account = json(
-            """{"accounts":[{"url":"https://git.example","login":"bob","registry":"git-example"},{"url":"https://agenteca.org","login":"alice","registry":"agenteca"}],
+            """{"accounts":[{"url":"https://git.example","login":"bob","registry":"git-example","expired":true},{"url":"https://agenteca.org","login":"alice","registry":"agenteca"}],
               "spaces":[{"slug":"s","name":"Acme","role":"member","url":"https://agenteca.org","publicCatalog":"nothing","webUrl":"javascript:alert(1)"}],"unread":["Down."]}""",
         )
         assertEquals("alice", WebModel.login(account))
         assertEquals(
             json(
-                """{"signedIn":true,"problem":"Down.","accounts":[{"login":"alice","registry":"agenteca"},{"login":"bob","registry":"git-example","where":"git.example"}],
+                """{"signedIn":true,"problem":"Down.","accounts":[{"login":"alice","url":"https://agenteca.org","registry":"agenteca"},{"login":"bob","url":"https://git.example","registry":"git-example","expired":true,"where":"git.example"}],
                   "spaces":[{"name":"Acme","role":"Member","rule":"You can only install the packages of the space."}]}""",
             ),
             WebModel.accountView(account),
         )
         assertFalse(WebModel.accountView(json("{}")).get("signedIn").asBoolean)
+        assertEquals("https://git.example", WebModel.endedAt(account))
+        assertNull(WebModel.endedAt(json("{}")))
+        // Someone who only signed in to the site of their company is signed in too, but not on agenteca.org.
+        val company = json("""{"accounts":[{"url":"https://git.example","login":"bob","registry":"git-example"}]}""")
+        assertEquals("bob", WebModel.login(company))
+        assertFalse(WebModel.accountView(company).get("signedIn").asBoolean)
+        assertEquals("GitHub", WebModel.codePlace("https://github.com/login/device"))
+        assertEquals("git.example:8443", WebModel.codePlace("https://git.example:8443/activate"))
     }
 
     @Test

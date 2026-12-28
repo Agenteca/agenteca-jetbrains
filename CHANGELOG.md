@@ -5,6 +5,12 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+### Added
+
+- The site that a company has for itself: “Sign in”, at the top of the Agenteca tool window, then its address and the code on its page. No terminal is needed.
+- The account page says when a sign-in has ended, and “Sign in again” goes back to the same site.
+- The certificates that your computer trusts are accepted, such as those that a company signs itself. When a server cannot be reached, the message gives the reason.
+
 ## [0.8.0] - 2026-12-28
 
 ### Added

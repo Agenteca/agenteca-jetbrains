@@ -71,11 +71,23 @@ class AhubCli(private val command: () -> List<String>, private val workDir: Stri
     /** The account of the user and their private spaces. Without [ask], only the servers where there was one are asked. */
     fun spacesData(ask: Boolean = false): JsonObject = withUnread(call(if (ask) listOf("spaces") else listOf("spaces", "--known")))
 
-    /** A code to enter on GitHub; [finishLogin] then waits for the agreement of the user. */
-    fun beginLogin(): JsonObject =
-        data(listOf("login", "--begin")).getAsJsonObject("code") ?: throw AhubException("INTERNAL", Texts.t("error.unknown"))
-    fun finishLogin(stopped: CompletableFuture<Unit>) {
-        AhubJson.dataOrThrow(AhubJson.parseEnvelope(runner.runUntil(command() + listOf("login", "--finish", "--json"), workDir, stopped)))
+    /** A code to enter, and the address that [finishLogin] takes for the site of a company. */
+    class Code(val text: String, val url: String, val server: String?)
+
+    /**
+     * A code to enter on GitHub, or on the site of the company at the address [server]; [finishLogin] then
+     * waits for the agreement of the user.
+     */
+    fun beginLogin(server: String? = null): Code {
+        // What a person typed is an address, even when it looks like an option.
+        val typed = server?.let { if (it.startsWith("-")) "https://$it" else it }
+        val begun = data(listOf("login", "--begin") + listOfNotNull(typed))
+        val code = begun.getAsJsonObject("code") ?: throw AhubException("INTERNAL", Texts.t("error.unknown"))
+        return Code(code.get("userCode").asString, code.get("verificationUri").asString, server?.let { begun.get("url").asString })
+    }
+    fun finishLogin(stopped: CompletableFuture<Unit>, server: String? = null) {
+        val args = listOf("login", "--finish") + listOfNotNull(server) + "--json"
+        AhubJson.dataOrThrow(AhubJson.parseEnvelope(runner.runUntil(command() + args, workDir, stopped)))
     }
     fun logout(registry: String?) {
         data(listOf("logout") + (if (registry == null) emptyList() else listOf("--registry", registry)))
