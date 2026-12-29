@@ -444,7 +444,10 @@ class PackageController(
     }
 
     override fun readAgain() {
-        if (ref != SidebarController.ALL_PACKAGES && !state.has("plan") && !state.has("busy")) open(null)
+        if (ref == SidebarController.ALL_PACKAGES || state.has("plan") || state.has("busy")) return
+        // “… is installed”, said of an earlier change, may have become false.
+        state.remove("done")
+        open(null)
     }
 
     private fun startPending() {
