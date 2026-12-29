@@ -598,9 +598,12 @@ class AgentecaWebUi(private val toolWindow: ToolWindow, private val cli: AhubCli
         files.onChange(::readAgain)
     }
 
-    private fun readAgain() {
+    private fun readAgain() = readAgain(null)
+
+    /** The sidebar and the open tabs are read again, but the tab of [by], which made the change. */
+    private fun readAgain(by: String?) {
         sidebar.load()
-        opened.values.forEach { (_, tab) -> tab.readAgain() }
+        opened.filterKeys { it != by }.values.forEach { (_, tab) -> tab.readAgain() }
     }
 
     private fun signIn() = openPackage(OpenRequest(SidebarController.ACCOUNT, Texts.t("web.account"), action = SidebarController.SIGN_IN))
@@ -614,7 +617,7 @@ class AgentecaWebUi(private val toolWindow: ToolWindow, private val cli: AhubCli
         }
         val disposable = Disposer.newDisposable("Agenteca package $ref")
         Disposer.register(toolWindow.disposable, disposable)
-        val controller = if (ref == SidebarController.ACCOUNT) AccountController(disposable, cli, ::readAgain) else PackageController(disposable, cli, request, ::signIn) { sidebar.load() }
+        val controller = if (ref == SidebarController.ACCOUNT) AccountController(disposable, cli, ::readAgain) else PackageController(disposable, cli, request, ::signIn) { readAgain(ref) }
         val content = ContentFactory.getInstance().createContent(controller.component, request.title, false).apply {
             isCloseable = true
             setDisposer {
