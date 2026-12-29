@@ -545,7 +545,13 @@
             ),
             h("button", { class: "btn", onclick: post({ type: "cancelSignIn" }) }, s.cancel)
           ),
-          h("p", { class: "muted", role: "status" }, format(s.codeWait, code.place))
+          h("p", { class: "muted", role: "status" }, format(s.codeWait, code.place)),
+          code.workToo ? h("p", {}, s.workAsk) : null,
+          code.workToo ? h(
+            "div",
+            { class: "actions" },
+            h("button", { class: "btn", onclick: post({ type: "workSignIn" }) }, s.workSignIn)
+          ) : null
         ) : account.signedIn ? null : h(
           "div",
           { class: "actions" },

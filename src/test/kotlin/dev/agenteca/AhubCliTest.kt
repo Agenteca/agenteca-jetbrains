@@ -2,8 +2,10 @@ package dev.agenteca
 
 import java.util.concurrent.CompletableFuture
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Checks the command lines built, with a fake launcher that returns real ahub outputs. */
@@ -65,9 +67,10 @@ class AhubCliTest {
         val answers = ArrayDeque(
             listOf(
                 """{"accounts":[],"spaces":[]}""", """{"accounts":[],"spaces":[]}""",
-                """{"code":{"userCode":"ABCD-1234","verificationUri":"https://github.com/login/device","expiresAt":""}}""", "{}", "{}",
+                """{"code":{"userCode":"ABCD-1234","verificationUri":"https://github.com/login/device","expiresAt":"","workToo":true}}""", "{}", "{}",
                 """{"url":"https://agenteca.acme.example","code":{"userCode":"WXYZ-5678","verificationUri":"https://agenteca.acme.example/activate","expiresAt":""}}""", "{}",
                 """{"url":"https://-x.example","code":{"userCode":"A","verificationUri":"https://-x.example/activate","expiresAt":""}}""",
+                """{"url":"https://agenteca.org","code":{"userCode":"B","verificationUri":"https://agenteca.org/activate","expiresAt":""}}""",
             ),
         )
         val warnings = """[{"code":"SIGN_IN_EXPIRED","message":"x"},{"code":"SPACE_NOT_READ","message":"timeout"},{"code":"OTHER","message":"y"}]"""
@@ -87,7 +90,9 @@ class AhubCliTest {
         val unread = cli.spacesData().getAsJsonArray("unread").map { it.asString }
         assertEquals(listOf("Your sign-in is no longer valid: sign in again to use your private space.", "Your private space cannot be reached: timeout"), unread)
         cli.spacesData(ask = true)
-        assertEquals("ABCD-1234", cli.beginLogin().text)
+        val github = cli.beginLogin()
+        assertEquals("ABCD-1234", github.text)
+        assertTrue(github.workToo)
         val stop = CompletableFuture<Unit>()
         cli.finishLogin(stop)
         assertSame(stop, waited)
@@ -98,9 +103,13 @@ class AhubCliTest {
         cli.finishLogin(stop, company.server)
         // What a person typed is never read as an option.
         cli.beginLogin("--json")
+        val work = cli.beginLogin(work = true)
+        assertEquals("https://agenteca.org/activate", work.url)
+        assertFalse(work.workToo)
         assertEquals(
             listOf("spaces --known", "spaces", "login --begin", "login --finish", "logout --registry agenteca",
-                "login --begin agenteca.acme.example", "login --finish https://agenteca.acme.example", "login --begin https://--json"),
+                "login --begin agenteca.acme.example", "login --finish https://agenteca.acme.example", "login --begin https://--json",
+                "login --begin --work"),
             calls.map { it.drop(1).dropLast(1).joinToString(" ") },
         )
     }

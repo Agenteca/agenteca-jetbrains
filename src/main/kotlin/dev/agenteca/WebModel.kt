@@ -533,6 +533,8 @@ object WebModel {
             "signInPublic" to Texts.t("web.signInPublic"),
             "signInAgain" to Texts.t("web.signInAgain"),
             "signInEnded" to Texts.t("web.signInEnded"),
+            "workAsk" to Texts.t("web.workAsk"),
+            "workSignIn" to Texts.t("web.workSignIn"),
             "company" to Texts.t("web.company"),
             "companyText" to Texts.t("web.companyText"),
             "companyAsked" to Texts.t("web.companyAsked"),

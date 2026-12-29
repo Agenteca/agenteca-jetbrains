@@ -71,19 +71,27 @@ class AhubCli(private val command: () -> List<String>, private val workDir: Stri
     /** The account of the user and their private spaces. Without [ask], only the servers where there was one are asked. */
     fun spacesData(ask: Boolean = false): JsonObject = withUnread(call(if (ask) listOf("spaces") else listOf("spaces", "--known")))
 
-    /** A code to enter, and the address that [finishLogin] takes for the site of a company. */
-    class Code(val text: String, val url: String, val server: String?)
+    /**
+     * A code to enter, and the address that [finishLogin] takes for the site of a company. [workToo]: the
+     * server also signs in with a work account, Google or Microsoft.
+     */
+    class Code(val text: String, val url: String, val server: String?, val workToo: Boolean)
 
     /**
      * A code to enter on GitHub, or on the site of the company at the address [server]; [finishLogin] then
-     * waits for the agreement of the user.
+     * waits for the agreement of the user. [work]: with a Google or Microsoft account of their company.
      */
-    fun beginLogin(server: String? = null): Code {
+    fun beginLogin(server: String? = null, work: Boolean = false): Code {
         // What a person typed is an address, even when it looks like an option.
         val typed = server?.let { if (it.startsWith("-")) "https://$it" else it }
-        val begun = data(listOf("login", "--begin") + listOfNotNull(typed))
+        val begun = data(listOf("login", "--begin") + listOfNotNull("--work".takeIf { work }, typed))
         val code = begun.getAsJsonObject("code") ?: throw AhubException("INTERNAL", Texts.t("error.unknown"))
-        return Code(code.get("userCode").asString, code.get("verificationUri").asString, server?.let { begun.get("url").asString })
+        return Code(
+            code.get("userCode").asString,
+            code.get("verificationUri").asString,
+            server?.let { begun.get("url").asString },
+            workToo = code.get("workToo")?.asBoolean == true,
+        )
     }
     fun finishLogin(stopped: CompletableFuture<Unit>, server: String? = null) {
         val args = listOf("login", "--finish") + listOfNotNull(server) + "--json"

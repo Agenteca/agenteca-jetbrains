@@ -267,7 +267,7 @@ interface TabController {
 /** The account of the user and their private spaces: signing in, signing out, looking for new spaces. */
 class AccountController(parent: Disposable, private val cli: AhubCli, private val onChanged: () -> Unit) : TabController {
     /** A sign-in under way: the code shown to the user, until they agree or give up. */
-    private class Signing {
+    private class Signing(val server: String?) {
         val stopped = CompletableFuture<Unit>()
         var code: JsonObject? = null
     }
@@ -318,22 +318,26 @@ class AccountController(parent: Disposable, private val cli: AhubCli, private va
         if (server == null) remove("server") else addProperty("server", server)
     }
 
-    /** Shows a code to enter on GitHub, or on the site of a company ([server]), then waits for the user. */
-    private fun signIn(server: String? = null) {
+    /**
+     * Shows a code to enter on GitHub, or on the site of a company ([server]), then waits for the user.
+     * [work]: with a Google or Microsoft account of their company.
+     */
+    private fun signIn(server: String? = null, work: Boolean = false) {
         stop()
         site = server
-        val current = Signing()
+        val current = Signing(server)
         signing = current
         load {
             if (current.stopped.isDone) return@load
             set(busy = Texts.t("web.loading"))
-            offUi({ cli.beginLogin(server) }) { begun ->
+            offUi({ cli.beginLogin(server, work) }) { begun ->
                 if (current.stopped.isDone) return@offUi
                 begun.onFailure { end(it) }.onSuccess { code ->
                     current.code = JsonObject().apply {
                         addProperty("text", code.text)
                         addProperty("url", code.url)
                         addProperty("place", WebModel.codePlace(code.url))
+                        if (code.workToo) addProperty("workToo", true)
                     }
                     set(account = state.getAsJsonObject("account")?.withCode())
                     offUi({ cli.finishLogin(current.stopped, code.server) }) { finished ->
@@ -368,6 +372,7 @@ class AccountController(parent: Disposable, private val cli: AhubCli, private va
         when (m.get("type")?.asString) {
             "ready" -> post()
             "signIn" -> signIn(m.get("server")?.takeIf { it.isJsonPrimitive }?.asString?.trim())
+            "workSignIn" -> signing?.let { signIn(it.server, work = true) }
             "cancelSignIn" -> {
                 stop()
                 load()
