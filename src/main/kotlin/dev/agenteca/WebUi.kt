@@ -454,6 +454,7 @@ class PackageController(
     private fun held() = state.has("plan") || state.has("busy") || pendingAction != null
 
     private fun fail(e: Throwable) {
+        if (e is AhubException) e.notices.forEach(::notify)
         val signIn = e is AhubException && e.code == "AUTH_REQUIRED"
         set("busy" to null, "error" to if (signIn) Texts.t("web.signInNeeded") else errorText(e), "signIn" to if (signIn) true else null)
     }
@@ -569,7 +570,7 @@ class PackageController(
         }
     }
 
-    /** Shown once by ahub: what install counts send, with a way to turn them off at once. */
+    /** Said once by ahub, whether it installed or failed: what it counts, with a way to turn it off at once. */
     private fun notify(notice: String) {
         NotificationGroupManager.getInstance().getNotificationGroup("Agenteca")
             .createNotification(notice, NotificationType.INFORMATION)

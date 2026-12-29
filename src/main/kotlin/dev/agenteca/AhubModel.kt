@@ -12,7 +12,8 @@ import com.google.gson.JsonParser
 
 const val SUPPORTED_SCHEMA_MAJOR = "1"
 
-class AhubException(val code: String, message: String) : Exception(message)
+/** `notices`: what ahub had to say to the user besides the error. */
+class AhubException(val code: String, message: String, val notices: List<String> = emptyList()) : Exception(message)
 
 /** A warning of ahub: its code, and its message in the language of the IDE. */
 data class AhubWarning(val code: String, val message: String)
@@ -100,7 +101,9 @@ object AhubJson {
 
     /** Data of a successful envelope, or an exception carrying ahub's error code. */
     fun dataOrThrow(envelope: Envelope): JsonObject {
-        if (!envelope.ok || envelope.data == null) throw AhubException(envelope.errorCode ?: "INTERNAL", envelope.errorMessage ?: Texts.t("error.unknown"))
+        if (!envelope.ok || envelope.data == null) {
+            throw AhubException(envelope.errorCode ?: "INTERNAL", envelope.errorMessage ?: Texts.t("error.unknown"), envelope.notices)
+        }
         return envelope.data
     }
 

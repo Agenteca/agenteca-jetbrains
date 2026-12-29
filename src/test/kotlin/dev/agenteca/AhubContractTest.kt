@@ -40,6 +40,17 @@ class AhubContractTest {
     }
 
     @Test
+    fun `an error carries the notices of ahub, which says them once`() {
+        val envelope = AhubJson.parseEnvelope(
+            """{"schemaVersion":"1.0","command":"add","ok":false,"data":null,"error":{"code":"RESOLUTION_FAILED","message":"no"},
+              "warnings":[{"code":"INSTALL_COUNT_NOTICE","message":"Agenteca counts anonymously."}]}""",
+        )
+        val error = assertThrows(AhubException::class.java) { AhubJson.dataOrThrow(envelope) }
+        assertEquals("RESOLUTION_FAILED", error.code)
+        assertEquals(listOf("Agenteca counts anonymously."), error.notices)
+    }
+
+    @Test
     fun `refuses unreadable output or a contract of another major version`() {
         assertEquals("AHUB_OUTPUT", assertThrows(AhubException::class.java) { AhubJson.parseEnvelope("pas du json") }.code)
         assertEquals("AHUB_OUTPUT", assertThrows(AhubException::class.java) { AhubJson.parseEnvelope("[]") }.code)
