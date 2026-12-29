@@ -5,6 +5,8 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-29
+
 ### Added
 
 - Sign in with the Google or Microsoft account that your company gives you: choose “Sign in with my work account” under the code, when agenteca.org offers it. The code is then entered on agenteca.org, and “Sign in again” goes back to the same account.
