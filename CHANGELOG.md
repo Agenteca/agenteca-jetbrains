@@ -5,6 +5,8 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-29
+
 ### Fixed
 
 - The files that Agenteca installs or removes show at once in the project view.
