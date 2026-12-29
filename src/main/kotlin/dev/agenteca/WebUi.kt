@@ -107,13 +107,16 @@ private fun <T> offUi(work: () -> T, done: (Result<T>) -> Unit) {
     }
 }
 
+/** Later, on the UI thread. */
+private fun onUi(run: () -> Unit) = ApplicationManager.getApplication().invokeLater(run)
+
 private fun errorText(e: Throwable): String = e.message ?: e.toString()
 
 /** The page to open. [identity] is what the project calls the package, when it is installed. */
 class OpenRequest(val ref: String, val title: String, val webUrl: String? = null, val action: String? = null, val identity: String? = null)
 
 /** Catalog, installed packages and updates. */
-class SidebarController(parent: Disposable, private val cli: AhubCli, private val files: ProjectFiles, private val open: (OpenRequest) -> Unit) {
+class SidebarController(parent: Disposable, private val cli: AhubCli, private val files: ProjectFiles, private val moved: () -> Unit, private val open: (OpenRequest) -> Unit) {
     private val page = WebPage(parent, "sidebar", ::receive)
     private var tab = "catalog"
     private var query = ""
@@ -169,7 +172,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
         // A search typed before the first list came: the installed ones need it for their clear names.
         val needsAll = q.isNotBlank() && entries.isEmpty()
         // The packs come last and may fail alone: the rest works without them.
-        offUi({ files.reading(); Triple(runCatching { cli.listData() }, runCatching { cli.outdatedData() }, runCatching { cli.searchData(q) }) to (runCatching { cli.packsData() }.getOrNull() to if (needsAll) runCatching { cli.searchData("") }.getOrNull() else null) to runCatching { cli.spacesData() }.getOrNull() }) { outcome ->
+        offUi({ if (files.reading()) onUi(moved); Triple(runCatching { cli.listData() }, runCatching { cli.outdatedData() }, runCatching { cli.searchData(q) }) to (runCatching { cli.packsData() }.getOrNull() to if (needsAll) runCatching { cli.searchData("") }.getOrNull() else null) to runCatching { cli.spacesData() }.getOrNull() }) { outcome ->
             if (id != loadId) return@offUi
             val (lists, account) = outcome.getOrThrow()
             val (read, others) = lists
@@ -399,6 +402,7 @@ class AccountController(parent: Disposable, private val cli: AhubCli, private va
 class PackageController(
     parent: Disposable,
     private val cli: AhubCli,
+    private val files: ProjectFiles,
     request: OpenRequest,
     private val signIn: () -> Unit,
     private val onChanged: () -> Unit,
@@ -419,6 +423,12 @@ class PackageController(
     private var ready = false
     private var read = false
 
+    /** The plan is being applied: what changes in the project comes from here. */
+    private var applying = false
+
+    /** The project changed while this tab was busy, or showed a plan: it is read again once it is free. */
+    private var behind = false
+
     /** What the project calls the package that is shown, whatever its catalog calls it. */
     private var identity: String? = request.identity
 
@@ -436,7 +446,12 @@ class PackageController(
             else -> state.addProperty(k, v.toString())
         }
         page.post(JsonObject().apply { addProperty("type", "panel"); add("state", state) })
+        // Later: an action may be about to start.
+        if (behind) onUi { if (behind) readAgain() }
     }
+
+    /** Something was asked on this tab, or a plan is shown: it is left alone. */
+    private fun held() = state.has("plan") || state.has("busy") || pendingAction != null
 
     private fun fail(e: Throwable) {
         val signIn = e is AhubException && e.code == "AUTH_REQUIRED"
@@ -444,7 +459,9 @@ class PackageController(
     }
 
     override fun readAgain() {
-        if (ref == SidebarController.ALL_PACKAGES || state.has("plan") || state.has("busy")) return
+        if (ref == SidebarController.ALL_PACKAGES || applying) return
+        behind = held()
+        if (behind) return
         // “… is installed”, said of an earlier change, may have become false.
         state.remove("done")
         open(null)
@@ -463,7 +480,7 @@ class PackageController(
         if (read) return startPending()
         if (ref.startsWith(SidebarController.PACK)) return openPack()
         set("busy" to Texts.t("progress.readingPackage", title))
-        offUi({ Pair(cli.infoData(ref), runCatching { cli.listData() }.getOrNull()) }) { outcome ->
+        offUi({ seen(); Pair(cli.infoData(ref), runCatching { cli.listData() }.getOrNull()) }) { outcome ->
             outcome.onSuccess { (info, list) ->
                 val known = info.get("identity")?.asString
                 val there = WebModel.installedAs(list, known ?: "", ref)
@@ -475,9 +492,14 @@ class PackageController(
         }
     }
 
+    /** This tab may be the first to see a change of the project: it tells the lists and the other tabs. Off the UI thread. */
+    private fun seen() {
+        if (files.reading()) onUi(onChanged)
+    }
+
     private fun openPack() {
         set("busy" to Texts.t("progress.readingPackage", title))
-        offUi({ Pair(cli.packData(ref.removePrefix(SidebarController.PACK)), runCatching { cli.listData() }.getOrNull()) }) { outcome ->
+        offUi({ seen(); Pair(cli.packData(ref.removePrefix(SidebarController.PACK)), runCatching { cli.listData() }.getOrNull()) }) { outcome ->
             outcome.onSuccess { (data, list) ->
                 val pack = data.getAsJsonArray("packs")?.firstOrNull()?.asJsonObject
                 set("busy" to null, "error" to null, "pack" to pack?.let { WebModel.packView(it, list) })
@@ -532,8 +554,11 @@ class PackageController(
         val plan = state.getAsJsonObject("plan") ?: return
         if (plan.get("planHash")?.asString != planHash || plan.getAsJsonObject("scan")?.get("blocked")?.asBoolean == true) return
         set("busy" to Texts.t("progress.title", title))
+        applying = true
         offUi({ cli.applyData(kind, packages(), planHash, tools(), overwrite, pack()) }) { outcome ->
+            applying = false
             outcome.onSuccess { applied ->
+                behind = false
                 overwrite = emptyList()
                 applied.notices.forEach(::notify)
                 state.getAsJsonObject("pkg")?.addProperty("installed", kind != ChangeKind.REMOVE)
@@ -592,7 +617,7 @@ class AgentecaWebUi(private val toolWindow: ToolWindow, private val cli: AhubCli
 
     fun install() {
         val factory = ContentFactory.getInstance()
-        sidebar = SidebarController(toolWindow.disposable, cli, files, ::openPackage)
+        sidebar = SidebarController(toolWindow.disposable, cli, files, { tabsReadAgain(null) }, ::openPackage)
         val main = factory.createContent(sidebar.component, Texts.t("tab.catalog"), false).apply { isCloseable = false }
         toolWindow.contentManager.addContent(main)
         files.onChange(::readAgain)
@@ -603,6 +628,10 @@ class AgentecaWebUi(private val toolWindow: ToolWindow, private val cli: AhubCli
     /** The sidebar and the open tabs are read again, but the tab of [by], which made the change. */
     private fun readAgain(by: String?) {
         sidebar.load()
+        tabsReadAgain(by)
+    }
+
+    private fun tabsReadAgain(by: String?) {
         opened.filterKeys { it != by }.values.forEach { (_, tab) -> tab.readAgain() }
     }
 
@@ -617,7 +646,7 @@ class AgentecaWebUi(private val toolWindow: ToolWindow, private val cli: AhubCli
         }
         val disposable = Disposer.newDisposable("Agenteca package $ref")
         Disposer.register(toolWindow.disposable, disposable)
-        val controller = if (ref == SidebarController.ACCOUNT) AccountController(disposable, cli, ::readAgain) else PackageController(disposable, cli, request, ::signIn) { readAgain(ref) }
+        val controller = if (ref == SidebarController.ACCOUNT) AccountController(disposable, cli, ::readAgain) else PackageController(disposable, cli, files, request, ::signIn) { readAgain(ref) }
         val content = ContentFactory.getInstance().createContent(controller.component, request.title, false).apply {
             isCloseable = true
             setDisposer {

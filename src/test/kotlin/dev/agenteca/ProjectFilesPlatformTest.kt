@@ -73,6 +73,17 @@ class ProjectFilesPlatformTest : BasePlatformTestCase() {
         assertEquals(0, changes)
     }
 
+    fun testWhoeverReadsFirstIsToldOfAChange() {
+        assertFalse(files.reading())
+        base.resolve("apm.lock.yaml").writeText("two")
+        assertTrue(files.reading())
+        assertFalse(files.reading())
+        // Already told: the IDE noticing it later says nothing more.
+        VfsUtil.markDirtyAndRefresh(false, false, true, root)
+        quiet()
+        assertEquals(0, changes)
+    }
+
     fun testAChangeMadeElsewhereIsReadOnce() {
         for (text in listOf("two", "three")) {
             base.resolve("apm.lock.yaml").writeText(text)

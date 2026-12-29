@@ -22,15 +22,20 @@ class ProjectFiles(private val project: Project, private val base: String, paren
     private val pause = Alarm(Alarm.ThreadToUse.POOLED_THREAD, parent)
     private val owner = parent
 
-    /** What the lists were last read from. */
+    /** What the lists and the tabs were last read from. */
     @Volatile
     private var known: Int? = null
 
     private fun content(): Int? = runCatching { Files.readAllBytes(lock).contentHashCode() }.getOrNull()
 
-    /** To be called off the UI thread, right before the lists are read. */
-    fun reading() {
-        known = content()
+    /**
+     * To be called off the UI thread, right before what is installed is read. Whether it had changed since the
+     * last reading: whoever sees it first, the lists or a tab, tells the others.
+     */
+    @Synchronized
+    fun reading(): Boolean {
+        val now = content()
+        return (now != known).also { known = now }
     }
 
     /** Shows in the IDE what ahub has just written; off the UI thread. Whoever asked for it reads the lists again. */
@@ -52,7 +57,7 @@ class ProjectFiles(private val project: Project, private val base: String, paren
                 // Several changes in a row are read once.
                 pause.cancelAllRequests()
                 pause.addRequest({
-                    if (content() != known) ApplicationManager.getApplication().invokeLater(changed, project.disposed)
+                    if (reading()) ApplicationManager.getApplication().invokeLater(changed, project.disposed)
                 }, PAUSE_MS)
             }
         })
