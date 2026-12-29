@@ -5,6 +5,11 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+### Fixed
+
+- The files that Agenteca installs or removes show at once in the project view.
+- The lists follow what is changed elsewhere: `ahub` in a terminal, an AI assistant, or another git branch.
+
 ## [0.10.0] - 2026-12-29
 
 ### Added

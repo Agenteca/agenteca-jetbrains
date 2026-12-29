@@ -76,22 +76,25 @@ class AgentecaToolWindowFactory : ToolWindowFactory, DumbAware {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
         Texts.locale = DynamicBundle.getLocale()
         val base = project.basePath ?: return
+        val files = ProjectFiles(project, base, toolWindow.disposable)
         val cli = AhubCli(
             { ahubCommand(AgentecaSettings.getInstance().ahubPath, IncludedAhub::node) { IncludedAhub.script.toString() } },
             base,
             ideRunner,
+            files::written,
         )
         // The web interface needs the IDE's browser (JCEF); without it, the plain lists below remain.
         if (JBCefApp.isSupported()) {
-            AgentecaWebUi(project, toolWindow, cli).install()
+            AgentecaWebUi(toolWindow, cli, files).install()
             return
         }
-        val ui = AgentecaPanels(project, cli)
+        val ui = AgentecaPanels(project, cli, files)
         val factory = ContentFactory.getInstance()
         toolWindow.contentManager.addContent(factory.createContent(ui.installed.component, Texts.t("tab.installed"), false))
         toolWindow.contentManager.addContent(factory.createContent(ui.updates.component, Texts.t("tab.updates"), false))
         toolWindow.contentManager.addContent(factory.createContent(ui.catalog.component, Texts.t("tab.catalog"), false))
         ui.refreshAll()
+        files.onChange(ui::refreshAll)
     }
 }
 
@@ -119,7 +122,7 @@ private class PackageList(emptyText: String, toolbarPlace: String, actions: List
     val selected: PackageRow? get() = list.selectedValue
 }
 
-private class AgentecaPanels(private val project: Project, private val cli: AhubCli) {
+private class AgentecaPanels(private val project: Project, private val cli: AhubCli, private val files: ProjectFiles) {
     private var catalogQuery = ""
 
     val installed: PackageList = PackageList(
@@ -176,7 +179,7 @@ private class AgentecaPanels(private val project: Project, private val cli: Ahub
     }
 
     fun refreshAll() {
-        background(Texts.t("progress.reading"), { Triple(runCatching { cli.installed() }, runCatching { cli.outdated() }, runCatching { cli.catalog(catalogQuery) }) }) { (i, u, c) ->
+        background(Texts.t("progress.reading"), { files.reading(); Triple(runCatching { cli.installed() }, runCatching { cli.outdated() }, runCatching { cli.catalog(catalogQuery) }) }) { (i, u, c) ->
             installed.model.replaceAll(i.getOrDefault(emptyList()))
             updates.model.replaceAll(u.getOrDefault(emptyList()))
             catalog.model.replaceAll(c.getOrDefault(emptyList()))

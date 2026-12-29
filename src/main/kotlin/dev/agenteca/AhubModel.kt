@@ -57,7 +57,11 @@ data class Plan(
     val hasChanges: Boolean,
     val written: Int,
     val removed: Int,
-)
+) {
+    /** What the plan touches at the top of the project: `.claude`, `.mcp.json`… */
+    fun topNames(): Set<String> = (files.map { it.path } + removals.map { it.path } + configs.map { it.path })
+        .map { it.substringBefore('/') }.filterTo(sortedSetOf()) { it.isNotEmpty() && it != "." && it != ".." }
+}
 
 private fun JsonObject.str(key: String): String? = get(key)?.takeIf { it.isJsonPrimitive }?.asString
 private fun JsonObject.bool(key: String): Boolean = get(key)?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false

@@ -11,7 +11,6 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.ide.CopyPasteManager
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.ui.JBColor
@@ -114,7 +113,7 @@ private fun errorText(e: Throwable): String = e.message ?: e.toString()
 class OpenRequest(val ref: String, val title: String, val webUrl: String? = null, val action: String? = null, val identity: String? = null)
 
 /** Catalog, installed packages and updates. */
-class SidebarController(parent: Disposable, private val cli: AhubCli, private val open: (OpenRequest) -> Unit) {
+class SidebarController(parent: Disposable, private val cli: AhubCli, private val files: ProjectFiles, private val open: (OpenRequest) -> Unit) {
     private val page = WebPage(parent, "sidebar", ::receive)
     private var tab = "catalog"
     private var query = ""
@@ -170,7 +169,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
         // A search typed before the first list came: the installed ones need it for their clear names.
         val needsAll = q.isNotBlank() && entries.isEmpty()
         // The packs come last and may fail alone: the rest works without them.
-        offUi({ Triple(runCatching { cli.listData() }, runCatching { cli.outdatedData() }, runCatching { cli.searchData(q) }) to (runCatching { cli.packsData() }.getOrNull() to if (needsAll) runCatching { cli.searchData("") }.getOrNull() else null) to runCatching { cli.spacesData() }.getOrNull() }) { outcome ->
+        offUi({ files.reading(); Triple(runCatching { cli.listData() }, runCatching { cli.outdatedData() }, runCatching { cli.searchData(q) }) to (runCatching { cli.packsData() }.getOrNull() to if (needsAll) runCatching { cli.searchData("") }.getOrNull() else null) to runCatching { cli.spacesData() }.getOrNull() }) { outcome ->
             if (id != loadId) return@offUi
             val (lists, account) = outcome.getOrThrow()
             val (read, others) = lists
@@ -260,8 +259,8 @@ interface TabController {
     val component: JComponent
     fun open(action: String?)
 
-    /** Someone signed in or out: what is shown, or can be installed, may no longer be the same. */
-    fun accountChanged() {}
+    /** Someone signed in or out, or the packages of the project were changed elsewhere: what is shown may no longer be true. */
+    fun readAgain() {}
 }
 
 /** The account of the user and their private spaces: signing in, signing out, looking for new spaces. */
@@ -444,7 +443,7 @@ class PackageController(
         set("busy" to null, "error" to if (signIn) Texts.t("web.signInNeeded") else errorText(e), "signIn" to if (signIn) true else null)
     }
 
-    override fun accountChanged() {
+    override fun readAgain() {
         if (ref != SidebarController.ALL_PACKAGES && !state.has("plan") && !state.has("busy")) open(null)
     }
 
@@ -584,15 +583,21 @@ class PackageController(
 }
 
 /** The tool window with the web interface: the catalog, and one closeable tab per package opened. */
-class AgentecaWebUi(private val project: Project, private val toolWindow: ToolWindow, private val cli: AhubCli) {
+class AgentecaWebUi(private val toolWindow: ToolWindow, private val cli: AhubCli, private val files: ProjectFiles) {
     private val opened = mutableMapOf<String, Pair<Content, TabController>>()
     private lateinit var sidebar: SidebarController
 
     fun install() {
         val factory = ContentFactory.getInstance()
-        sidebar = SidebarController(toolWindow.disposable, cli, ::openPackage)
+        sidebar = SidebarController(toolWindow.disposable, cli, files, ::openPackage)
         val main = factory.createContent(sidebar.component, Texts.t("tab.catalog"), false).apply { isCloseable = false }
         toolWindow.contentManager.addContent(main)
+        files.onChange(::readAgain)
+    }
+
+    private fun readAgain() {
+        sidebar.load()
+        opened.values.forEach { (_, tab) -> tab.readAgain() }
     }
 
     private fun signIn() = openPackage(OpenRequest(SidebarController.ACCOUNT, Texts.t("web.account"), action = SidebarController.SIGN_IN))
@@ -606,10 +611,7 @@ class AgentecaWebUi(private val project: Project, private val toolWindow: ToolWi
         }
         val disposable = Disposer.newDisposable("Agenteca package $ref")
         Disposer.register(toolWindow.disposable, disposable)
-        val controller = if (ref == SidebarController.ACCOUNT) AccountController(disposable, cli) {
-            sidebar.load()
-            opened.values.forEach { (_, tab) -> tab.accountChanged() }
-        } else PackageController(disposable, cli, request, ::signIn) { sidebar.load() }
+        val controller = if (ref == SidebarController.ACCOUNT) AccountController(disposable, cli, ::readAgain) else PackageController(disposable, cli, request, ::signIn) { sidebar.load() }
         val content = ContentFactory.getInstance().createContent(controller.component, request.title, false).apply {
             isCloseable = true
             setDisposer {

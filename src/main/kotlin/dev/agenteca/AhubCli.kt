@@ -28,7 +28,13 @@ enum class ChangeKind(val command: String) {
  * Gateway to the ahub CLI. No installation logic here: the plugin
  * asks for a plan, shows it, then has that exact plan applied.
  */
-class AhubCli(private val command: () -> List<String>, private val workDir: String, private val runner: ProcessRunner) {
+class AhubCli(
+    private val command: () -> List<String>,
+    private val workDir: String,
+    private val runner: ProcessRunner,
+    /** Told of each plan once it is applied, on the thread that asked for it. */
+    private val written: (Plan) -> Unit = {},
+) {
 
     private fun call(args: List<String>): Envelope = AhubJson.parseEnvelope(runner.run(command() + args + "--json", workDir))
 
@@ -65,7 +71,7 @@ class AhubCli(private val command: () -> List<String>, private val workDir: Stri
         }
     fun applyData(kind: ChangeKind, packages: List<String>, planHash: String, tools: List<String>, overwrite: List<String>, pack: String? = null): Applied {
         val envelope = call(listOf(kind.command) + asked(packages, pack) + listOf("--yes", "--expect-plan", planHash) + changeArgs(tools, overwrite))
-        return Applied(AhubJson.dataOrThrow(envelope), envelope.notices)
+        return Applied(AhubJson.dataOrThrow(envelope).also { written(AhubJson.plan(it)) }, envelope.notices)
     }
 
     /** The account of the user and their private spaces. Without [ask], only the servers where there was one are asked. */
@@ -134,7 +140,7 @@ class AhubCli(private val command: () -> List<String>, private val workDir: Stri
 
     /** Applies the exact plan that the user has just approved; refused if the content changed since. */
     fun apply(kind: ChangeKind, packages: List<String>, planHash: String, tools: List<String> = emptyList(), overwrite: List<String> = emptyList()): Plan =
-        AhubJson.plan(data(listOf(kind.command) + packages + listOf("--yes", "--expect-plan", planHash) + changeArgs(tools, overwrite)))
+        AhubJson.plan(data(listOf(kind.command) + packages + listOf("--yes", "--expect-plan", planHash) + changeArgs(tools, overwrite))).also(written)
 
     private companion object {
         val HELD = setOf("UPDATE_NOT_ACCEPTED", "TARGET_NOT_ACCEPTED")

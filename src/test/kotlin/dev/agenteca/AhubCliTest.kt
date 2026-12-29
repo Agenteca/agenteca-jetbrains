@@ -115,6 +115,20 @@ class AhubCliTest {
     }
 
     @Test
+    fun `tells what an applied plan wrote, and nothing of a plan that is only shown`() {
+        val told = mutableListOf<Set<String>>()
+        val queue = ArrayDeque(listOf("plan-add", "applied-add", "applied-add", "error-no-target"))
+        val cli = AhubCli({ listOf("ahub") }, "/projet", { _, _ -> fixture(queue.removeFirst()) }) { told += it.topNames() }
+        cli.planData(ChangeKind.ADD, listOf("./pkg"), emptyList(), emptyList())
+        assertTrue(told.isEmpty())
+        cli.applyData(ChangeKind.ADD, listOf("./pkg"), "sha256-x", emptyList(), emptyList())
+        cli.apply(ChangeKind.ADD, listOf("./pkg"), "sha256-x")
+        assertEquals(List(2) { setOf(".claude", ".mcp.json") }, told)
+        assertThrows(AhubException::class.java) { cli.apply(ChangeKind.ADD, listOf("./pkg"), "sha256-x") }
+        assertEquals(2, told.size)
+    }
+
+    @Test
     fun `passes on the ahub error with its code`() {
         val e = assertThrows(AhubException::class.java) { cli("error-no-target").plan(ChangeKind.ADD, listOf("./pkg")) }
         assertEquals("NO_TARGET", e.code)
