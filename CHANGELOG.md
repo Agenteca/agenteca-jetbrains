@@ -5,6 +5,10 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+### Added
+
+- The page that asks before an installation says what will not be installed: the automations that start a program of the extension by themselves, and the workflows, for the tools other than Claude Code.
+
 ## [0.11.0] - 2026-12-30
 
 ### Fixed

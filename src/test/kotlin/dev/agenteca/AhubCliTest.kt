@@ -35,6 +35,16 @@ class AhubCliTest {
     }
 
     @Test
+    fun `says in the plan what will not be installed`() {
+        val answer = """{"schemaVersion":"1.12","command":"add","ok":true,"data":{},"error":null,"warnings":[
+          {"code":"HOOK_SCRIPT_BUNDLE_UNSUPPORTED","message":"for the author"},
+          {"code":"PARTS_NOT_INSTALLED_NOTICE","message":"not its automations"}
+        ]}"""
+        val plan = AhubCli({ listOf("ahub") }, "/projet", { _, _ -> answer }).planData(ChangeKind.ADD, listOf("x@y"), emptyList(), emptyList())
+        assertEquals(listOf("not its automations"), plan.getAsJsonArray("notes").map { it.asString })
+    }
+
+    @Test
     fun `uses the tools of the settings only to install`() {
         val settings = listOf("claude")
         assertEquals(settings, ChangeKind.ADD.tools(null, settings))
