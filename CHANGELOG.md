@@ -5,6 +5,10 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+### Fixed
+
+- The description of the plugin says that installing a package needs Git.
+
 ## [0.12.0] - 2026-12-31
 
 ### Added
