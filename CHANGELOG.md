@@ -5,14 +5,16 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
-## [0.12.1] - 2026-12-31
+## [0.12.1] - 2027-01-01
 
 ### Security
 
-- An automation (hook) of an extension that is written in two parts, a program and its arguments, is no longer installed without its arguments (`ahub` 0.15.1): `bash` alone runs what the assistant sends it, your words included. In the catalog, `mercadopago` and `stripe` were concerned. The next update of a project takes these automations out.
+- An automation (hook) of an extension that is written in two parts, a program and its arguments, is no longer installed without its arguments (since `ahub` 0.15.1): `bash` alone runs what the assistant sends it, your words included. In the catalog, `mercadopago` and `stripe` were concerned. The next update of a project takes these automations out.
 
 ### Fixed
 
+- GitHub Copilot sees the MCP servers installed for it in a project that also uses Claude Code (`ahub` 0.16.1). It ignores the file they were written to as soon as the project has the one of Claude Code. The next installation or update in the project moves them.
+- What an installation connects to or starts is counted once, whatever the number of tools: one online service installed for Claude Code and Copilot was announced as two.
 - The description of the plugin says that installing a package needs Git.
 
 ## [0.12.0] - 2026-12-31

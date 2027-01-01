@@ -177,6 +177,17 @@ class WebModelTest {
     }
 
     @Test
+    fun `a server for two tools is one thing to start`() {
+        val plan = data("plan-add")
+        val server = plan.getAsJsonArray("executables").last().asJsonObject
+        val runs = WebModel.planView("add", plan).getAsJsonArray("runs").size()
+        plan.getAsJsonArray("executables").add(server.deepCopy().apply { addProperty("target", "other") })
+        val view = WebModel.planView("add", plan).getAsJsonArray("runs")
+        assertEquals(runs, view.size())
+        assertTrue(view.last().asJsonObject.get("detail").asString.contains(", other, "))
+    }
+
+    @Test
     fun `once a plan is applied, says what is ready and what to do now`() {
         val next = "Open a new conversation with your assistant to use it."
         assertEquals("“Read PDF files” is installed. $next", PlanText.done(ChangeKind.ADD, listOf("Read PDF files")))

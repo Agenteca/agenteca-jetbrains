@@ -444,8 +444,13 @@ object WebModel {
             add("write", JsonArray().apply { parsed.files.forEach { f -> add(JsonObject().apply { addProperty("path", f.path); addProperty("action", f.action) }) } })
             add("remove", JsonArray().apply { parsed.removals.forEach { f -> add(JsonObject().apply { addProperty("path", f.path); addProperty("conflict", f.action == "conflict") }) } })
             add("config", JsonArray().apply { parsed.configs.forEach { c -> add(JsonObject().apply { addProperty("path", c.path); addProperty("changes", c.changes.joinToString(", ")) }) } })
-            add("runs", JsonArray().apply { // Once each, without the servers left with no command and no address: they start and reach nothing.
-                parsed.executables.filter { it.command.isNotBlank() }.map { e -> run(if (e.kind == "hook") "hook" else "mcp", e.name, "${e.command} (${e.target}, ${e.detail})") }.distinct().forEach(::add) })
+            // Once each, whatever the number of tools, without the servers left with no command and no address: they start and reach nothing.
+            add("runs", JsonArray().apply {
+                parsed.executables.filter { it.command.isNotBlank() }.groupBy { Triple(it.kind, it.name, it.command) }.values.forEach { same ->
+                    val e = same.first()
+                    add(run(if (e.kind == "hook") "hook" else "mcp", e.name, "${e.command} (${same.map { it.target }.distinct().joinToString(", ")}, ${e.detail})"))
+                }
+            })
             add("scan", scan(plan.obj("scan")))
             add("conflicts", strings(parsed.conflicts))
             add("held", plan.arr("held"))
