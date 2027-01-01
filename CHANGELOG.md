@@ -15,11 +15,14 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ### Security
 
+- Security: an extension could name its MCP server so that removing the extension left it in the JSON settings of your assistants (`ahub` 0.19.2). The plan did show that server before the installation, and no extension of the public catalog does it.
 - An automation (hook) of an extension that is written in two parts, a program and its arguments, is no longer installed without its arguments (since `ahub` 0.15.1): `bash` alone runs what the assistant sends it, your words included. In the catalog, `mercadopago` and `stripe` were concerned. The next update of a project takes these automations out.
 - An extension that sends your passwords or access keys to the internet, or that asks the assistant to hide something from you right next to a dangerous order, is now refused (`ahub` 0.17.0). Until now it only gave a warning. None of the 391 extensions of the catalog is concerned.
 
 ### Fixed
 
+- Online services such as PostHog now work in every assistant, not only in Claude Code. When a service needs an address or a key of yours, the page says which one before the installation (`ahub` 0.19.1).
+- An extension made to hold up its reader no longer freezes the list (`ahub` 0.19.2).
 - A package with a file that you edited by hand could not be updated nor removed: the button “Overwrite these files” did nothing (`ahub` 0.19.0).
 - A file that you edited in one package no longer stops the installation, the update or the removal of another one.
 - GitHub Copilot sees the MCP servers installed for it in a project that also uses Claude Code (`ahub` 0.16.1). It ignores the file they were written to as soon as the project has the one of Claude Code. The next installation or update in the project moves them.
