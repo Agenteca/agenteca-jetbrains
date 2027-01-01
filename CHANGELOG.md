@@ -5,10 +5,11 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
-## [0.12.1] - 2027-01-01
+## [0.13.0] - 2027-01-01
 
 ### Added
 
+- “Check my packages”, in the list of what is installed: looks again at every package with the security rules of today, and says what was changed by hand, what is missing and what the catalog withdrew since. It offers to remove what is dangerous and to put back what is gone. Everything is read on your computer, and the catalog does not learn what you have (`ahub` 0.19.0).
 - Windsurf, Kiro, Zed, Cline, Goose, Roo Code, Kilo Code, Warp and the other assistants that read the shared folder `.agents/skills`: one more choice, “Windsurf, Kiro, Zed…” (`ahub` 0.18.0). They get the skills, and the agents and commands turned into skills. What each of them keeps in a place of its own, such as MCP servers, is not set up, and the page that asks before installing says so.
 
 ### Security
@@ -18,6 +19,8 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ### Fixed
 
+- A package with a file that you edited by hand could not be updated nor removed: the button “Overwrite these files” did nothing (`ahub` 0.19.0).
+- A file that you edited in one package no longer stops the installation, the update or the removal of another one.
 - GitHub Copilot sees the MCP servers installed for it in a project that also uses Claude Code (`ahub` 0.16.1). It ignores the file they were written to as soon as the project has the one of Claude Code. The next installation or update in the project moves them.
 - What an installation connects to or starts is counted once, whatever the number of tools: one online service installed for Claude Code and Copilot was announced as two.
 - What was said about an extension when it was installed is no longer said again each time another one is: it read as if it were about the new one.

@@ -75,6 +75,41 @@ class WebModelTest {
         assertEquals("docx@agenteca", row.ref)
     }
 
+    @Test
+    fun `the check says first what is dangerous, and offers only what helps`() {
+        val audit = json(
+            """{"scope":"project","filesChecked":9,"packages":[
+              {"identity":"github.com/x/fine","name":"fine","direct":true,"blocked":false,"findings":[],"missing":[],"edited":[]},
+              {"identity":"github.com/x/gone","name":"gone","direct":true,"blocked":false,"findings":[],"missing":["a","b","c","d"],"edited":["e"]},
+              {"identity":"github.com/x/Trap","name":"trap","direct":true,"blocked":true,"missing":[],"edited":[],
+               "findings":[{"severity":"warning","path":"w","line":1,"message":"lesser"},{"severity":"critical","path":"SKILL.md","line":3,"message":"Sends your keys"}]},
+              {"identity":"github.com/x/along","name":"along","direct":false,"blocked":false,"findings":[],"missing":["z"],"edited":[],"withdrawn":{"registry":"agenteca","on":"2027-01-01"}}
+            ]}""",
+        )
+        audit.addProperty("unread", false)
+        val check = WebModel.checkView(audit, mapOf("github.com/x/trap" to WebModel.Entry("trap@agenteca", "A nice title", null)))
+        assertEquals("danger", check.get("tone").asString)
+        assertEquals("2 packages have a serious problem: remove them.", check.get("text").asString)
+        assertEquals(0, check.getAsJsonArray("notes").size())
+        val items = check.getAsJsonArray("items").map { it.asJsonObject }
+        assertEquals(listOf("trap", "along", "gone"), items.map { it.get("name").asString })
+        assertEquals("A nice title", items[0].get("title").asString)
+        val lines = items.map { i -> i.getAsJsonArray("lines").map { it.asJsonObject } }
+        assertEquals(listOf("Sends your keys"), lines[0].map { it.get("text").asString })
+        assertEquals("SKILL.md, line 3", lines[0][0].get("detail").asString)
+        assertEquals(listOf("danger", "info", "warning"), lines[1].map { it.get("tone").asString })
+        assertEquals("a, b, c and 1 more", lines[2][0].get("detail").asString)
+        assertEquals(listOf(true, false, false), items.map { it.get("removable").asBoolean })
+        assertEquals(listOf(false, false, true), items.map { it.get("repairable").asBoolean })
+
+        val sound = json("""{"packages":[{"identity":"github.com/x/fine","name":"fine","direct":true,"blocked":false,"findings":[],"missing":[],"edited":[]}]}""")
+        sound.addProperty("unread", true)
+        val ok = WebModel.checkView(sound)
+        assertEquals("1 package checked: no known problem.", ok.get("text").asString)
+        assertEquals(2, ok.getAsJsonArray("notes").size())
+        assertEquals(0, ok.getAsJsonArray("items").size())
+    }
+
     private fun json(text: String): JsonObject = com.google.gson.JsonParser.parseString(text).asJsonObject
 
     @Test

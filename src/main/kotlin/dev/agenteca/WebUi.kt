@@ -240,6 +240,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
                 open(OpenRequest(PACK + ref, title ?: ref))
             }
             "account" -> open(OpenRequest(ACCOUNT, Texts.t("web.account")))
+            "check" -> open(OpenRequest(CHECK, Texts.t("web.check")))
             "updateAll" -> open(OpenRequest(ALL_PACKAGES, Texts.t("title.updateAll"), action = "update"))
             "openWeb" -> m.get("url")?.asString?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let(BrowserUtil::browse)
         }
@@ -254,7 +255,13 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
         /** The account of the user and their private spaces, in place of a package. */
         const val ACCOUNT = "account:"
         const val SIGN_IN = "signIn"
+
+        /** What is installed, looked at again, in place of a package. */
+        const val CHECK = "check:"
     }
+
+    /** What the catalog says of the installed packages, by identity. */
+    fun known(): Map<String, WebModel.Entry> = entries
 }
 
 /** What the tool window shows in a tab of its own. */
@@ -394,6 +401,54 @@ class AccountController(parent: Disposable, private val cli: AhubCli, private va
             }
             "readSpaces" -> load(ask = true, done = onChanged)
             "openWeb" -> m.get("url")?.asString?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let(BrowserUtil::browse)
+        }
+    }
+}
+
+/** What is installed, looked at again: known traps, files changed or gone, packages that the catalog withdrew. */
+class CheckController(parent: Disposable, private val cli: AhubCli, private val known: () -> Map<String, WebModel.Entry>, private val act: (OpenRequest) -> Unit) : TabController {
+    private val page = WebPage(parent, "panel", ::receive)
+    private val state = JsonObject().apply { addProperty("title", Texts.t("web.check")) }
+    private var readId = 0
+
+    override val component: JComponent get() = page.component
+
+    private fun post() = page.post(JsonObject().apply { addProperty("type", "panel"); add("state", state) })
+
+    override fun open(action: String?) {
+        val id = ++readId
+        state.addProperty("busy", Texts.t("web.checking"))
+        state.remove("error")
+        post()
+        offUi({ cli.auditData() }) { outcome ->
+            if (id != readId) return@offUi
+            state.remove("busy")
+            outcome.onSuccess { state.add("check", WebModel.checkView(it, known())) }.onFailure { state.addProperty("error", errorText(it)) }
+            post()
+        }
+    }
+
+    override fun readAgain() = open(null)
+
+    private fun receive(m: JsonObject) {
+        when (m.get("type")?.asString) {
+            "ready" -> post()
+            "act" -> {
+                val identity = m.get("ref")?.asString ?: return
+                // Only a package that the page shows.
+                val item = state.getAsJsonObject("check")?.getAsJsonArray("items")?.map { it.asJsonObject }?.firstOrNull { it.get("ref")?.asString == identity } ?: return
+                val entry = known()[identity.lowercase()]
+                act(
+                    OpenRequest(
+                        // The same page as from the lists.
+                        entry?.ref ?: identity.removePrefix("local:"),
+                        title = (item.get("title") ?: item.get("name")).asString,
+                        webUrl = entry?.webUrl,
+                        action = m.get("action")?.asString,
+                        identity = identity,
+                    ),
+                )
+            }
         }
     }
 }
@@ -647,7 +702,11 @@ class AgentecaWebUi(private val toolWindow: ToolWindow, private val cli: AhubCli
         }
         val disposable = Disposer.newDisposable("Agenteca package $ref")
         Disposer.register(toolWindow.disposable, disposable)
-        val controller = if (ref == SidebarController.ACCOUNT) AccountController(disposable, cli, ::readAgain) else PackageController(disposable, cli, files, request, ::signIn) { readAgain(ref) }
+        val controller = when (ref) {
+            SidebarController.ACCOUNT -> AccountController(disposable, cli, ::readAgain)
+            SidebarController.CHECK -> CheckController(disposable, cli, sidebar::known, ::openPackage)
+            else -> PackageController(disposable, cli, files, request, ::signIn) { readAgain(ref) }
+        }
         val content = ContentFactory.getInstance().createContent(controller.component, request.title, false).apply {
             isCloseable = true
             setDisposer {

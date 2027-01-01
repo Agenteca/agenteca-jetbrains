@@ -84,10 +84,7 @@ object WebModel {
     private fun catalogRef(r: JsonObject): String = r.str("reference") ?: "${r.str("name")}@${r.str("registry")}"
 
     /** Reference of an installed package, as ahub takes it back. */
-    private fun installedRef(p: JsonObject): String {
-        val identity = p.str("identity") ?: ""
-        return if (p.str("source") == "local") identity.removePrefix("local:") else identity
-    }
+    private fun installedRef(p: JsonObject): String = p.str("identity").orEmpty().removePrefix("local:")
 
     /**
      * Identity of the installed package a page is about. Never by name alone: a catalog may call it
@@ -459,6 +456,64 @@ object WebModel {
         }
     }
 
+    private fun firstOf(files: List<String>, shown: Int = 3): String =
+        if (files.size > shown) Texts.t("web.andMore", files.take(shown).joinToString(", "), files.size - shown) else files.joinToString(", ")
+
+    /** What looking again at the installed packages found, the dangerous ones first. */
+    fun checkView(audit: JsonObject, entries: Map<String, Entry> = emptyMap()): JsonObject {
+        val packages = audit.arr("packages").objects()
+        val (bad, others) = packages.partition { it.bool("blocked") || it.has("withdrawn") }
+        fun line(tone: String, text: String, detail: String? = null) = JsonObject().apply {
+            addProperty("tone", tone)
+            addProperty("text", text)
+            detail?.let { addProperty("detail", it) }
+        }
+        return JsonObject().apply {
+            addProperty("tone", if (bad.isEmpty()) "ok" else "danger")
+            addProperty(
+                "text",
+                when {
+                    bad.size == 1 -> Texts.t("web.checkBadOne")
+                    bad.isNotEmpty() -> Texts.t("web.checkBad", bad.size)
+                    packages.size == 1 -> Texts.t("web.checkOkOne")
+                    else -> Texts.t("web.checkOk", packages.size)
+                },
+            )
+            add("notes", strings(listOfNotNull(Texts.t("web.checkUnread").takeIf { audit.bool("unread") }, Texts.t("web.checkLimits").takeIf { bad.isEmpty() })))
+            add(
+                "items",
+                JsonArray().apply {
+                    for (p in bad + others) {
+                        val dangerous = p in bad
+                        val missing = p.arr("missing").strings()
+                        val edited = p.arr("edited").strings()
+                        val lines = JsonArray().apply {
+                            if (p.has("withdrawn")) add(line("danger", Texts.t("web.checkWithdrawn")))
+                            for (f in p.arr("findings").objects().filter { it.str("severity") == "critical" }.take(3)) {
+                                val path = f.str("path") ?: ""
+                                add(line("danger", f.str("message") ?: "", if (f.int("line") > 0) Texts.t("web.fileLine", path, f.int("line")) else path))
+                            }
+                            if (dangerous && !p.bool("direct")) add(line("info", Texts.t("web.checkAlong")))
+                            if (missing.isNotEmpty()) add(line("warning", Texts.t("web.checkMissing"), firstOf(missing)))
+                            if (edited.isNotEmpty()) add(line("info", Texts.t("web.checkEdited"), firstOf(edited)))
+                        }
+                        if (lines.isEmpty) continue
+                        add(
+                            JsonObject().apply {
+                                addProperty("ref", p.str("identity") ?: "")
+                                addProperty("name", p.str("name") ?: "")
+                                entries[p.str("identity")?.lowercase()]?.title?.let { addProperty("title", it) }
+                                add("lines", lines)
+                                addProperty("removable", dangerous && p.bool("direct"))
+                                addProperty("repairable", !dangerous && p.bool("direct") && missing.isNotEmpty())
+                            },
+                        )
+                    }
+                },
+            )
+        }
+    }
+
     /** Texts of the web interface, in the language of the IDE (same keys as the VS Code extension). */
     fun strings(): JsonObject = JsonObject().apply {
         mapOf(
@@ -478,6 +533,8 @@ object WebModel {
             "update" to Texts.t("action.update"),
             "remove" to Texts.t("action.remove"),
             "updateAll" to Texts.t("action.updateAll"),
+            "check" to Texts.t("web.check"),
+            "repair" to Texts.t("web.repair"),
             "refresh" to Texts.t("action.refresh"),
             "loading" to Texts.t("web.loading"),
             "noResult" to Texts.t("web.noResult"),

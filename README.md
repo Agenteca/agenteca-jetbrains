@@ -2,7 +2,7 @@
 
 Browse a catalog of AI agents, read what a package contains, install it and keep it up to date — for Claude Code, Codex, GitHub Copilot, Cursor and twelve more tools — from IntelliJ IDEA and the other JetBrains IDEs (2025.3 and later).
 
-> Status: 0.12.1. Install it from the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/36194-agenteca). The signed `.zip` of each version is also attached to its GitHub release, for **Settings > Plugins > ⚙ > Install Plugin from Disk…**.
+> Status: 0.13.0. Install it from the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/36194-agenteca). The signed `.zip` of each version is also attached to its GitHub release, for **Settings > Plugins > ⚙ > Install Plugin from Disk…**.
 
 ## Requirements
 

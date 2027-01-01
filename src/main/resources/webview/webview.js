@@ -324,6 +324,11 @@
           s.updateAll
         )
       ) : null,
+      state.tab === "installed" && state.installed.length > 0 ? h(
+        "div",
+        { class: "pad" },
+        h("button", { class: "mini wide", onclick: () => vscode.postMessage({ type: "check" }) }, s.check)
+      ) : null,
       state.loading && list.length === 0 ? h("p", { class: "muted pad" }, s.loading) : list.length === 0 ? h("p", { class: "muted pad" }, empty) : h("ul", { class: "list" }, ...list)
     );
     if (active === "q") {
@@ -631,6 +636,32 @@
   }
   var ticks = /* @__PURE__ */ new Map();
   var proposed = "";
+  function checkBlock(check) {
+    const act = (ref, action) => () => vscode.postMessage({ type: "act", ref, action });
+    return h(
+      "div",
+      {},
+      h("p", { class: `notice ${check.tone}`, role: "status" }, check.text),
+      ...check.notes.map((note) => h("p", { class: "muted" }, note)),
+      ...check.items.flatMap((item) => [
+        h("h3", {}, item.title ?? item.name),
+        ...item.lines.map(
+          (l) => h(
+            "div",
+            { class: `notice ${l.tone}` },
+            h("p", {}, l.text),
+            l.detail ? h("p", {}, h("code", {}, l.detail)) : null
+          )
+        ),
+        item.removable || item.repairable ? h(
+          "div",
+          { class: "actions" },
+          item.repairable ? h("button", { class: "btn accent", onclick: act(item.ref, "update") }, s.repair) : null,
+          item.removable ? h("button", { class: "btn", onclick: act(item.ref, "remove") }, s.remove) : null
+        ) : null
+      ])
+    );
+  }
   function packBlock(pack, redraw) {
     const now = pack.items.filter((i) => i.selected).map((i) => i.ref).join();
     if (now !== proposed) ticks.clear();
@@ -759,6 +790,7 @@
     ) : null;
     let body = null;
     if (state.account) body = accountBlock(state.account);
+    if (state.check) body = checkBlock(state.check);
     if (state.pack) body = packBlock(state.pack, () => renderPanel(state));
     if (pkg && panelTab === "overview")
       body = h(

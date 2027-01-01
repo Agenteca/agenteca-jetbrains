@@ -55,6 +55,10 @@ class AhubCli(
     fun outdatedData(): JsonObject = data(listOf("outdated"))
     /** `unread` is added to the results: why a private space of the user could not be read. */
     fun searchData(query: String): JsonObject = withUnread(call(listOf("search") + query.split(" ").filter(String::isNotBlank)))
+    /** What is installed, looked at again. `unread` is added: the list of the withdrawn packages could not be read. */
+    fun auditData(): JsonObject = call(listOf("audit")).let { envelope ->
+        AhubJson.dataOrThrow(envelope).apply { addProperty("unread", envelope.coded.any { it.code == "WITHDRAWN_NOT_READ" }) }
+    }
     fun infoData(ref: String): JsonObject = data(listOf("info", ref, "--files"))
     /** The packs of the catalogs: ready-made sets of packages for a job. */
     fun packsData(): JsonObject = data(listOf("packs"))
