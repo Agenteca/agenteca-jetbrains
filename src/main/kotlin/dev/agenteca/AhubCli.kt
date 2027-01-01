@@ -148,6 +148,6 @@ class AhubCli(
 
     private companion object {
         val HELD = setOf("UPDATE_NOT_ACCEPTED", "TARGET_NOT_ACCEPTED")
-        val NOTES = setOf("RENAMED_NOTICE", "PARTS_NOT_INSTALLED_NOTICE")
+        val NOTES = setOf("RENAMED_NOTICE", "PARTS_NOT_INSTALLED_NOTICE", "MCP_VALUE_NEEDED_NOTICE")
     }
 }
