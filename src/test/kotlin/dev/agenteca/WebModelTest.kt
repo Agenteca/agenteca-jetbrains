@@ -350,4 +350,18 @@ class WebModelTest {
             "ssh://git@git.example.com:7999/acme/team/tools.git/skills/pdf",
         )) assertEquals("git.example.com/acme/team/tools/skills/pdf", WebModel.catalogIdentity(source))
     }
+
+    @Test
+    fun `an unreachable catalog is said plainly, the technical reason apart`() {
+        fun search(json: String) = com.google.gson.JsonParser.parseString(json).asJsonObject
+        val down = search("""{"results":[],"failures":[{"registry":"agenteca","message":"registry unreachable: fetch failed"}]}""")
+        val u = WebModel.unreachable(down)!!
+        assertTrue(u.get("text").asString.contains("internet connection"))
+        assertEquals("registry unreachable: fetch failed", u.get("detail").asString)
+        assertEquals(0, WebModel.warnings(down).size())
+        val other = search("""{"results":[{}],"failures":[{"registry":"acme","message":"no answer"}]}""")
+        assertNull(WebModel.unreachable(other))
+        assertEquals(1, WebModel.warnings(other).size())
+        assertNull(WebModel.unreachable(search("""{"results":[],"failures":[]}""")))
+    }
 }

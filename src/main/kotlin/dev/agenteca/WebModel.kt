@@ -339,8 +339,23 @@ object WebModel {
         }
     }
 
+    /** No catalog answered, so the list is empty for that reason alone: said plainly, the technical reason apart. */
+    fun unreachable(search: JsonObject?): JsonObject? {
+        val failures = search?.arr("failures")?.objects().orEmpty()
+        if (failures.isEmpty() || search?.arr("results")?.isEmpty == false) return null
+        return JsonObject().apply {
+            addProperty("text", Texts.t("web.unreachable"))
+            addProperty("note", Texts.t("web.unreachableNote"))
+            addProperty("detail", failures.joinToString("\n") { it.str("message").orEmpty() })
+            addProperty("again", Texts.t("web.tryAgain"))
+        }
+    }
+
     fun warnings(search: JsonObject?): JsonArray =
-        strings(search?.arr("unread")?.strings().orEmpty() + search?.arr("failures")?.objects()?.map { "${it.str("registry")}: ${it.str("message")}" }.orEmpty())
+        strings(
+            search?.arr("unread")?.strings().orEmpty() +
+                (if (unreachable(search) != null) null else search?.arr("failures")?.objects()?.map { "${it.str("registry")}: ${it.str("message")}" }).orEmpty(),
+        )
 
     private fun scan(scan: JsonObject?): JsonObject {
         val s = scan ?: JsonObject()

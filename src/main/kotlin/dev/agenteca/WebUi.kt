@@ -140,6 +140,9 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
     private var updates = JsonArray()
     private var warnings = JsonArray()
 
+    /** No catalog answered: why the lists are empty. */
+    private var unreachable: JsonObject? = null
+
     /** What the private spaces of the user let them install from the public catalog. */
     private var limits = JsonArray()
     private var login: String? = null
@@ -166,6 +169,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             add("installed", installed)
             add("updates", updates)
             add("warnings", warnings)
+            unreachable?.let { add("unreachable", it) }
             add("limits", limits)
             login?.let { addProperty("login", it) }
             alert?.let { addProperty("alert", it) }
@@ -202,6 +206,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             if (usages.none { it.asJsonObject.get("tag")?.asString == usage }) usage = null
             catalog = lastSearch?.let { WebModel.catalogCards(it, lastList, t, usage) } ?: JsonArray()
             warnings = WebModel.warnings(search.getOrNull())
+            unreachable = WebModel.unreachable(search.getOrNull())
             limits = WebModel.limits(search.getOrNull())
             loading = false
             post()

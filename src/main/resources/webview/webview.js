@@ -255,6 +255,18 @@
       h("button", { class: "btn", onclick: () => vscode.postMessage({ type: "refresh" }) }, fix.again)
     )
   );
+  var unreachableBlock = (u) => h(
+    "div",
+    { class: "pad", role: "alert" },
+    h("p", {}, u.text),
+    h("p", { class: "muted" }, u.note),
+    h(
+      "div",
+      { class: "actions" },
+      h("button", { class: "btn accent", onclick: () => vscode.postMessage({ type: "refresh" }) }, u.again)
+    ),
+    h("p", { class: "muted small" }, u.detail)
+  );
   function renderSidebar(state) {
     sidebar = state;
     const active = document.activeElement?.id;
@@ -297,6 +309,7 @@
       installed: () => state.installed.map(cardItem),
       updates: () => state.updates.map(cardItem)
     }[state.tab]();
+    const offline = state.tab === "installed" ? void 0 : state.unreachable;
     const empty = {
       catalog: s.noResult,
       packs: s.noPack,
@@ -341,6 +354,7 @@
         h("p", {}, state.alert),
         h("button", { class: "mini", onclick: () => vscode.postMessage({ type: "check" }) }, s.check)
       ) : null,
+      offline ? unreachableBlock(offline) : null,
       ...state.warnings.map((w) => h("p", { class: "notice warning" }, w)),
       ...(state.tab === "catalog" || state.tab === "packs" ? state.limits : []).map(
         (l) => h("p", { class: "notice" }, l)
@@ -361,7 +375,7 @@
       ) : null,
       state.loading && list.length === 0 ? h("p", { class: "muted pad" }, s.loading) : list.length === 0 ? (
         // Under an error, "No package found" would read as the reason.
-        state.error ? null : h("p", { class: "muted pad" }, empty)
+        state.error || offline ? null : h("p", { class: "muted pad" }, empty)
       ) : h("ul", { class: "list" }, ...list)
     );
     if (active === "q") {

@@ -12,6 +12,7 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 ### Fixed
 
 - A recent Node.js is found even when an older one comes first on the computer.
+- When the catalog cannot be read, the tool window now says so in plain words, with a button to try again. The technical reason is in small print.
 
 ## [0.13.0] - 2027-01-01
 
