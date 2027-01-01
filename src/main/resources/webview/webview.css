@@ -245,6 +245,9 @@ button[disabled] {
   margin: 6px 0 0;
   padding-left: 18px;
 }
+.notice > .mini {
+  margin-top: 8px;
+}
 
 /* --- Sidebar -------------------------------------------------------------- */
 
@@ -281,6 +284,7 @@ button[disabled] {
 }
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   margin-top: 10px;
   border-bottom: 1px solid var(--line);

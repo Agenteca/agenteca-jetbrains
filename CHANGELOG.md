@@ -10,6 +10,7 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 ### Added
 
 - “Check my packages”, in the list of what is installed: looks again at every package with the security rules of today, and says what was changed by hand, what is missing and what the catalog withdrew since. It offers to remove what is dangerous and to put back what is gone. Everything is read on your computer, and the catalog does not learn what you have (`ahub` 0.19.0).
+- The list says by itself when something installed has a serious problem: it looks when it opens, when what is installed changes, and again every six hours of use.
 - Windsurf, Kiro, Zed, Cline, Goose, Roo Code, Kilo Code, Warp and the other assistants that read the shared folder `.agents/skills`: one more choice, “Windsurf, Kiro, Zed…” (`ahub` 0.18.0). They get the skills, and the agents and commands turned into skills. What each of them keeps in a place of its own, such as MCP servers, is not set up, and the page that asks before installing says so.
 
 ### Security

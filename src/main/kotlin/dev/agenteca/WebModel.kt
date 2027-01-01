@@ -514,6 +514,9 @@ object WebModel {
         }
     }
 
+    /** What to say of a check that nobody asked for: only a danger. */
+    fun alertOf(check: JsonObject): String? = check.str("text").takeIf { check.str("tone") == "danger" }
+
     /** Texts of the web interface, in the language of the IDE (same keys as the VS Code extension). */
     fun strings(): JsonObject = JsonObject().apply {
         mapOf(

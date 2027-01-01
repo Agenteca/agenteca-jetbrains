@@ -141,6 +141,10 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
     private var login: String? = null
     private var loadId = 0
 
+    /** Something installed is dangerous, or was withdrawn for that: said without being asked. */
+    private var alert: String? = null
+    private val watch = Watch(look = { found -> offUi({ cli.auditData() }) { found(it.getOrNull()) } }, say = { alert = it; post() })
+
     val component: JComponent get() = page.component
 
     private fun post() {
@@ -159,6 +163,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             add("warnings", warnings)
             add("limits", limits)
             login?.let { addProperty("login", it) }
+            alert?.let { addProperty("alert", it) }
         }
         page.post(JsonObject().apply { addProperty("type", "sidebar"); add("state", state) })
     }
@@ -195,6 +200,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             limits = WebModel.limits(search.getOrNull())
             loading = false
             post()
+            watch.follow(lastList)
         }
     }
 

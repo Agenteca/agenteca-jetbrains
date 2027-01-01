@@ -311,6 +311,12 @@
         )
       ),
       state.error ? h("p", { class: "notice danger", role: "alert" }, state.error) : null,
+      state.alert ? h(
+        "div",
+        { class: "notice danger", role: "status" },
+        h("p", {}, state.alert),
+        h("button", { class: "mini", onclick: () => vscode.postMessage({ type: "check" }) }, s.check)
+      ) : null,
       ...state.warnings.map((w) => h("p", { class: "notice warning" }, w)),
       ...(state.tab === "catalog" || state.tab === "packs" ? state.limits : []).map(
         (l) => h("p", { class: "notice" }, l)
