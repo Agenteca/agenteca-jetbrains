@@ -157,4 +157,12 @@ class AhubContractTest {
         assertTrue(text.contains("SECURITY: our check found nothing suspicious"))
         assertTrue(text.contains("Bonjour."))
     }
+
+    @Test
+    fun `says first why an extension is refused`() {
+        val finding = { severity: String -> """{"severity":"$severity","ruleId":"X","path":"a.md","line":1,"message":"$severity"}""" }
+        val scan = """{"blocked":true,"summary":{"critical":1,"warning":1,"info":1},"findings":[${listOf("info", "warning", "critical").joinToString(",", transform = finding)}]}"""
+        val json = com.google.gson.JsonParser.parseString(scan).asJsonObject
+        assertEquals(listOf("critical", "warning", "info"), gravestFirst(json).map { it.get("severity").asString })
+    }
 }

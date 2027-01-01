@@ -10,11 +10,14 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 ### Security
 
 - An automation (hook) of an extension that is written in two parts, a program and its arguments, is no longer installed without its arguments (since `ahub` 0.15.1): `bash` alone runs what the assistant sends it, your words included. In the catalog, `mercadopago` and `stripe` were concerned. The next update of a project takes these automations out.
+- An extension that sends your passwords or access keys to the internet, or that asks the assistant to hide something from you right next to a dangerous order, is now refused (`ahub` 0.17.0). Until now it only gave a warning. None of the 391 extensions of the catalog is concerned.
 
 ### Fixed
 
 - GitHub Copilot sees the MCP servers installed for it in a project that also uses Claude Code (`ahub` 0.16.1). It ignores the file they were written to as soon as the project has the one of Claude Code. The next installation or update in the project moves them.
 - What an installation connects to or starts is counted once, whatever the number of tools: one online service installed for Claude Code and Copilot was announced as two.
+- What was said about an extension when it was installed is no longer said again each time another one is: it read as if it were about the new one.
+- The page says first why an extension is refused, before the lesser remarks.
 - The description of the plugin says that installing a package needs Git.
 
 ## [0.12.0] - 2026-12-31

@@ -72,6 +72,12 @@ private fun JsonObject.obj(key: String): JsonObject? = get(key)?.takeIf { it.isJ
 private fun JsonArray.objects(): List<JsonObject> = filter(JsonElement::isJsonObject).map { it.asJsonObject }
 private fun JsonArray.strings(): List<String> = filter(JsonElement::isJsonPrimitive).map { it.asString }
 
+private val GRAVITY = listOf("critical", "warning", "info")
+
+/** What the check noticed, the most serious first: it is the reason when the installation is refused. */
+internal fun gravestFirst(scan: JsonObject): List<JsonObject> =
+    scan.arr("findings").objects().sortedBy { GRAVITY.indexOf(it.str("severity")).let { rank -> if (rank < 0) GRAVITY.size else rank } }
+
 object AhubJson {
     /** Parses the standard output of "ahub … --json". */
     fun parseEnvelope(stdout: String): Envelope {
@@ -166,7 +172,7 @@ object AhubJson {
             executables = data.arr("executables").objects().filter { !it.bool("alreadyInstalled") }.map {
                 PlanExecutable(it.str("kind") ?: "", it.str("target") ?: "", it.str("name") ?: "", it.str("detail") ?: "", it.str("command") ?: "")
             },
-            findings = scan.arr("findings").objects().map {
+            findings = gravestFirst(scan).map {
                 PlanFinding(it.str("severity") ?: "", it.str("ruleId") ?: "", it.str("path") ?: "", it.int("line"), it.str("message") ?: "")
             },
             scanBlocked = scan.bool("blocked"),
@@ -199,7 +205,7 @@ object AhubJson {
         }
         val scan = data.obj("scan") ?: JsonObject()
         lines += ""
-        val findings = scan.arr("findings").objects()
+        val findings = gravestFirst(scan)
         lines += if (findings.isEmpty()) Texts.t("scan.ok") else if (scan.bool("blocked")) Texts.t("scan.blocked") else Texts.t("scan.toCheck", findings.size)
         for (f in findings) lines += "  ${f.str("message")} (${f.str("path")}:${f.int("line")})"
         for (f in data.arr("files").objects()) {

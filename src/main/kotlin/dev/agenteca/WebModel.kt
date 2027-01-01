@@ -355,7 +355,7 @@ object WebModel {
             add(
                 "findings",
                 JsonArray().apply {
-                    for (f in s.arr("findings").objects())
+                    for (f in gravestFirst(s))
                         add(
                             JsonObject().apply {
                                 addProperty("severity", f.str("severity") ?: "")
