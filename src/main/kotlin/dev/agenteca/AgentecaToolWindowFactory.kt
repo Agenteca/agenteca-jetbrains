@@ -75,6 +75,7 @@ private val ideRunner = object : ProcessRunner {
 class AgentecaToolWindowFactory : ToolWindowFactory, DumbAware {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
         Texts.locale = DynamicBundle.getLocale()
+        Welcome.done()
         val base = project.basePath ?: return
         val files = ProjectFiles(project, base, toolWindow.disposable)
         val cli = AhubCli(

@@ -12,6 +12,7 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 - “Check my packages”, in the list of what is installed: looks again at every package with the security rules of today, and says what was changed by hand, what is missing and what the catalog withdrew since. It offers to remove what is dangerous and to put back what is gone. Everything is read on your computer, and the catalog does not learn what you have (`ahub` 0.19.0).
 - The list says by itself when something installed has a serious problem: it looks when it opens, when what is installed changes, and again every six hours of use.
 - Windsurf, Kiro, Zed, Cline, Goose, Roo Code, Kilo Code, Warp and the other assistants that read the shared folder `.agents/skills`: one more choice, “Windsurf, Kiro, Zed…” (`ahub` 0.18.0). They get the skills, and the agents and commands turned into skills. What each of them keeps in a place of its own, such as MCP servers, is not set up, and the page that asks before installing says so.
+- After the installation, one message says where the catalog is, with a button that opens it. It is shown once.
 
 ### Security
 
@@ -28,6 +29,8 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 - GitHub Copilot sees the MCP servers installed for it in a project that also uses Claude Code (`ahub` 0.16.1). It ignores the file they were written to as soon as the project has the one of Claude Code. The next installation or update in the project moves them.
 - What an installation connects to or starts is counted once, whatever the number of tools: one online service installed for Claude Code and Copilot was announced as two.
 - What was said about an extension when it was installed is no longer said again each time another one is: it read as if it were about the new one.
+- Without Node.js, or with a version that is too old, the list has a button that opens the page to get it and another to try again, instead of an error in red.
+- “Check my packages” says that no package is installed yet, instead of “0 packages checked: no known problem”.
 - The page says first why an extension is refused, before the lesser remarks.
 - The description of the plugin says that installing a package needs Git.
 

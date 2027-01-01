@@ -232,6 +232,16 @@
       )
     );
   }
+  var fixButtons = (fix) => h(
+    "div",
+    { class: "actions pad" },
+    h(
+      "button",
+      { class: "btn accent", onclick: () => vscode.postMessage({ type: "openWeb", url: fix.url }) },
+      fix.text
+    ),
+    h("button", { class: "btn", onclick: () => vscode.postMessage({ type: "refresh" }) }, fix.again)
+  );
   function renderSidebar(state) {
     sidebar = state;
     const active = document.activeElement?.id;
@@ -310,7 +320,8 @@
           tab("updates", s.updatesTab, state.updates.length)
         )
       ),
-      state.error ? h("p", { class: "notice danger", role: "alert" }, state.error) : null,
+      state.error ? h("p", { class: state.fix ? "notice" : "notice danger", role: "alert" }, state.error) : null,
+      state.error && state.fix ? fixButtons(state.fix) : null,
       state.alert ? h(
         "div",
         { class: "notice danger", role: "status" },
@@ -335,7 +346,10 @@
         { class: "pad" },
         h("button", { class: "mini wide", onclick: () => vscode.postMessage({ type: "check" }) }, s.check)
       ) : null,
-      state.loading && list.length === 0 ? h("p", { class: "muted pad" }, s.loading) : list.length === 0 ? h("p", { class: "muted pad" }, empty) : h("ul", { class: "list" }, ...list)
+      state.loading && list.length === 0 ? h("p", { class: "muted pad" }, s.loading) : list.length === 0 ? (
+        // Under an error, "No package found" would read as the reason.
+        state.error ? null : h("p", { class: "muted pad" }, empty)
+      ) : h("ul", { class: "list" }, ...list)
     );
     if (active === "q") {
       search.focus();
@@ -858,7 +872,11 @@
         { class: "panel" },
         head,
         state.account ? null : busy,
-        state.error ? h("p", { class: state.signIn ? "notice" : "notice danger", role: "alert" }, state.error) : null,
+        state.error ? h(
+          "p",
+          { class: state.signIn || state.openFolder ? "notice" : "notice danger", role: "alert" },
+          state.error
+        ) : null,
         state.signIn ? h(
           "div",
           { class: "actions" },
@@ -866,6 +884,15 @@
             "button",
             { class: "btn accent", onclick: () => vscode.postMessage({ type: "signIn" }) },
             s.signIn
+          )
+        ) : null,
+        state.error && state.openFolder ? h(
+          "div",
+          { class: "actions" },
+          h(
+            "button",
+            { class: "btn accent", onclick: () => vscode.postMessage({ type: "openFolder" }) },
+            s.openFolder
           )
         ) : null,
         pkg?.refused && !state.plan ? h("p", { class: "notice warning" }, pkg.refused) : null,

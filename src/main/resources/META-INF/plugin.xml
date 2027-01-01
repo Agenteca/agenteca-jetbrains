@@ -22,5 +22,6 @@
         <applicationConfigurable parentId="tools" id="io.github.agenteca.settings" displayName="Agenteca"
                                  instance="dev.agenteca.AgentecaConfigurable"/>
         <notificationGroup id="Agenteca" displayType="BALLOON"/>
+        <postStartupActivity implementation="dev.agenteca.Welcome"/>
     </extensions>
 </idea-plugin>

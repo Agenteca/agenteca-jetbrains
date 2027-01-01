@@ -108,6 +108,24 @@ class WebModelTest {
         assertEquals("1 package checked: no known problem.", ok.get("text").asString)
         assertEquals(2, ok.getAsJsonArray("notes").size())
         assertEquals(0, ok.getAsJsonArray("items").size())
+
+        val none = WebModel.checkView(json("""{"packages":[]}"""))
+        assertEquals("info", none.get("tone").asString)
+        assertEquals("No package is installed here yet.", none.get("text").asString)
+        assertEquals(0, none.getAsJsonArray("notes").size())
+    }
+
+    @Test
+    fun `says what to do when Node is missing or too old, and for no other failure`() {
+        for (code in listOf("AHUB_NODE_MISSING", "AHUB_NODE_OLD")) {
+            val fix = WebModel.fix(AhubException(code, "x"))!!
+            assertEquals("Get Node.js", fix.get("text").asString)
+            assertTrue(fix.get("url").asString.startsWith("https://nodejs.org/"))
+            assertEquals("Try again", fix.get("again").asString)
+        }
+        assertEquals(null, WebModel.fix(AhubException("AHUB_TIMEOUT", "x")))
+        assertEquals(null, WebModel.fix(IllegalStateException("x")))
+        assertEquals(null, WebModel.fix(null))
     }
 
     private fun json(text: String): JsonObject = com.google.gson.JsonParser.parseString(text).asJsonObject

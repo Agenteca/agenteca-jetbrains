@@ -461,9 +461,25 @@ object WebModel {
     private fun firstOf(files: List<String>, shown: Int = 3): String =
         if (files.size > shown) Texts.t("web.andMore", files.take(shown).joinToString(", "), files.size - shown) else files.joinToString(", ")
 
+    /** What the person can do about [failure]: without Node.js nothing works, and most people do not know what it is. */
+    fun fix(failure: Throwable?): JsonObject? =
+        if (failure !is AhubException || !failure.code.startsWith("AHUB_NODE_")) null
+        else JsonObject().apply {
+            addProperty("text", Texts.t("web.getNode"))
+            addProperty("url", "https://nodejs.org/en/download")
+            addProperty("again", Texts.t("web.tryAgain"))
+        }
+
     /** What looking again at the installed packages found, the dangerous ones first. */
     fun checkView(audit: JsonObject, entries: Map<String, Entry> = emptyMap()): JsonObject {
         val packages = audit.arr("packages").objects()
+        // Nothing installed is not a check passed.
+        if (packages.isEmpty()) return JsonObject().apply {
+            addProperty("tone", "info")
+            addProperty("text", Texts.t("web.checkNone"))
+            add("notes", JsonArray())
+            add("items", JsonArray())
+        }
         val (bad, others) = packages.partition { it.bool("blocked") || it.has("withdrawn") }
         fun line(tone: String, text: String, detail: String? = null) = JsonObject().apply {
             addProperty("tone", tone)

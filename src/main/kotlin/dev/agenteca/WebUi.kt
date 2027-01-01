@@ -130,6 +130,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
     private var entries: Map<String, WebModel.Entry> = emptyMap()
     private var loading = true
     private var error: String? = null
+    private var fix: JsonObject? = null
     private var catalog = JsonArray()
     private var packs = JsonArray()
     private var installed = JsonArray()
@@ -156,6 +157,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             usage?.let { addProperty("usage", it) }
             addProperty("loading", loading)
             error?.let { addProperty("error", it) }
+            fix?.let { add("fix", it) }
             add("catalog", catalog)
             add("packs", packs)
             add("installed", installed)
@@ -188,6 +190,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             val failure = listOf(list, outdated, search).mapNotNull { it.exceptionOrNull() }
                 .firstOrNull { it !is AhubException || it.code != "NOT_FOUND" }
             error = failure?.let(::errorText)
+            fix = WebModel.fix(failure)
             lastSearch = search.getOrNull()
             (if (q.isBlank()) lastSearch else whole)?.let { entries = WebModel.entries(it) }
             installed = list.getOrNull()?.let { WebModel.installedCards(it, entries) } ?: JsonArray()
