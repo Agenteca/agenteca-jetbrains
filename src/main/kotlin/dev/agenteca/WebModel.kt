@@ -365,10 +365,12 @@ object WebModel {
         }
     }
 
-    private fun run(kind: String, name: String, detail: String) = JsonObject().apply {
+    private fun run(kind: String, name: String, detail: String, service: Boolean = false) = JsonObject().apply {
         addProperty("kind", kind)
         addProperty("name", name)
         addProperty("detail", detail)
+        // An online service: nothing starts on the computer. Its address may be in a variable.
+        if (service) addProperty("service", true)
     }
 
     fun packageView(info: JsonObject, ref: String, installed: Boolean, webUrl: String?): JsonObject {
@@ -445,7 +447,7 @@ object WebModel {
             add("runs", JsonArray().apply {
                 parsed.executables.filter { it.command.isNotBlank() }.groupBy { Triple(it.kind, it.name, it.command) }.values.forEach { same ->
                     val e = same.first()
-                    add(run(if (e.kind == "hook") "hook" else "mcp", e.name, "${e.command} (${same.map { it.target }.distinct().joinToString(", ")}, ${e.detail})"))
+                    add(run(if (e.kind == "hook") "hook" else "mcp", e.name, "${e.command} (${same.map { it.target }.distinct().joinToString(", ")}, ${e.detail})", e.kind == "mcp" && e.detail != "stdio"))
                 }
             })
             add("scan", scan(plan.obj("scan")))
