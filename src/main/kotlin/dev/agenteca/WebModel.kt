@@ -291,7 +291,8 @@ object WebModel {
         if (app) {
             item.addProperty("title", choice.str("brand") ?: called)
             item.addProperty("description", label ?: "")
-        } else if (label != null) {
+        } else if (label != null && label != called) {
+            // Named as the catalog does, the package keeps its description: its title is not said twice.
             item.addProperty("title", label)
             item.addProperty("description", called)
         }

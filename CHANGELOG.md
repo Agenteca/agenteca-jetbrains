@@ -13,6 +13,7 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ### Fixed
 
+- In a pack, an extension that the pack names as the catalog does now shows what it does. Before, its title was written twice.
 - A recent Node.js is found even when an older one comes first on the computer.
 - When the catalog cannot be read, the tool window now says so in plain words, with a button to try again. The technical reason is in small print.
 - A server that is overloaded and no longer answers is given up after 15 seconds, and the tool window says so (`ahub` 0.19.3).

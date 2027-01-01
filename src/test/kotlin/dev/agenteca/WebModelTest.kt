@@ -316,6 +316,12 @@ class WebModelTest {
         assertEquals("Review contracts", items[0].get("description").asString)
         assertEquals("Boards", items[2].get("description").asString)
         assertEquals(listOf(true, false, false), items.map { it.get("selected").asBoolean })
+        // Named as in the catalog: what it does, rather than the same words twice.
+        val first = pack.getAsJsonArray("packages")[0].asJsonObject
+        first.addProperty("description", "Finds the risky clauses.")
+        first.getAsJsonObject("choice").addProperty("label", "Review contracts")
+        val same = WebModel.packView(pack, null).getAsJsonArray("items")[0].asJsonObject
+        assertEquals(listOf("Review contracts", "Finds the risky clauses."), listOf("title", "description").map { same.get(it).asString })
     }
 
     @Test
