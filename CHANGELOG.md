@@ -5,6 +5,14 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [Unreleased]
 
+### Added
+
+- Without Node.js, a button downloads it for you, from nodejs.org, and the catalog comes by itself. The plugin knows in advance the exact file to expect and refuses any other. It stays in the folder of your JetBrains IDEs, and only Agenteca uses it.
+
+### Fixed
+
+- A recent Node.js is found even when an older one comes first on the computer.
+
 ## [0.13.0] - 2027-01-01
 
 ### Added

@@ -118,11 +118,17 @@ class WebModelTest {
     @Test
     fun `says what to do when Node is missing or too old, and for no other failure`() {
         for (code in listOf("AHUB_NODE_MISSING", "AHUB_NODE_OLD")) {
-            val fix = WebModel.fix(AhubException(code, "x"))!!
-            assertEquals("Get Node.js", fix.get("text").asString)
+            val fix = WebModel.fix(AhubException(code, "x"), download = NodeDownload.archive("linux-x64"))!!
+            assertEquals("Open nodejs.org", fix.get("text").asString)
+            assertEquals("Download it for me", fix.get("get").asString)
+            assertTrue(fix.get("note").asString.contains("Node.js ${NodeDownload.version} from nodejs.org"))
+            assertEquals(null, fix.get("busy"))
             assertTrue(fix.get("url").asString.startsWith("https://nodejs.org/"))
             assertEquals("Try again", fix.get("again").asString)
         }
+        // Nothing to download for this computer: the page of Node.js only.
+        assertEquals(null, WebModel.fix(AhubException("AHUB_NODE_MISSING", "x"), download = null)!!.get("get"))
+        assertEquals("Downloading Node.js: 42%. The list comes by itself.", WebModel.fix(AhubException("AHUB_NODE_MISSING", "x"), 42)!!.get("busy").asString)
         assertEquals(null, WebModel.fix(AhubException("AHUB_TIMEOUT", "x")))
         assertEquals(null, WebModel.fix(IllegalStateException("x")))
         assertEquals(null, WebModel.fix(null))

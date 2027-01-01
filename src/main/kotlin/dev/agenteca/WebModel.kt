@@ -461,13 +461,21 @@ object WebModel {
     private fun firstOf(files: List<String>, shown: Int = 3): String =
         if (files.size > shown) Texts.t("web.andMore", files.take(shown).joinToString(", "), files.size - shown) else files.joinToString(", ")
 
-    /** What the person can do about [failure]: without Node.js nothing works, and most people do not know what it is. */
-    fun fix(failure: Throwable?): JsonObject? =
+    /**
+     * What the person can do about [failure]: without Node.js nothing works, and most people do not know
+     * what it is. [download] is what this computer can receive, [percent] how far a download under way is.
+     */
+    fun fix(failure: Throwable?, percent: Int? = null, download: NodeDownload.Archive? = NodeDownload.available): JsonObject? =
         if (failure !is AhubException || !failure.code.startsWith("AHUB_NODE_")) null
         else JsonObject().apply {
-            addProperty("text", Texts.t("web.getNode"))
+            addProperty("text", Texts.t("web.openNode"))
             addProperty("url", "https://nodejs.org/en/download")
             addProperty("again", Texts.t("web.tryAgain"))
+            if (download != null) {
+                addProperty("get", Texts.t("web.downloadNode"))
+                addProperty("note", Texts.t("web.downloadNodeNote", NodeDownload.version, NodeDownload.megabytes))
+            }
+            percent?.let { addProperty("busy", Texts.t("web.downloadingNode", it)) }
         }
 
     /** What looking again at the installed packages found, the dangerous ones first. */

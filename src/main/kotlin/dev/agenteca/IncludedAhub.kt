@@ -63,6 +63,13 @@ object NodeLocator {
 
     /** Major version from the output of `node --version`, or null. */
     fun major(versionOutput: String): Int? = Regex("""^v?(\d+)\.""").find(versionOutput.trim())?.groupValues?.get(1)?.toIntOrNull()
+
+    /** What `node --version` answers, or nothing when the program does not start. */
+    fun version(node: String): String =
+        runCatching { CapturingProcessHandler(GeneralCommandLine(node, "--version")).runProcess(15_000).stdout.trim() }.getOrDefault("")
+
+    /** A Node.js that starts, and recent enough. */
+    fun runs(node: String): Boolean = (major(version(node)) ?: 0) >= MIN_MAJOR
 }
 
 /** The ahub included in the plugin (resource `/ahub/ahub.cjs`) and the Node.js that runs it. */
@@ -87,23 +94,19 @@ object IncludedAhub {
         target
     }
 
-    /** Node.js of the machine (20 or later), looked up again until one is found. */
+    /** Node.js of the machine (20 or later), then the one downloaded on request; looked up again until one is found. */
     fun node(): String {
         nodeFound?.let { return it }
         val windows = SystemInfo.isWindows
         val home = System.getProperty("user.home")
         val children = { dir: String -> File(dir).list()?.toList() ?: emptyList() }
         val paths = NodeLocator.inPath(System.getenv("PATH"), windows) + NodeLocator.candidates(home, System.getenv(), windows, children)
-        val found = paths.firstOrNull { File(it).canExecute() }
-            ?: throw AhubException("AHUB_NODE_MISSING", Texts.t("error.nodeMissing", NodeLocator.MIN_MAJOR))
-        val output = try {
-            CapturingProcessHandler(GeneralCommandLine(found, "--version")).runProcess(15_000).stdout
-        } catch (e: Exception) {
-            ""
+        val there = paths.distinct().filter { File(it).canExecute() }
+        val found = there.firstOrNull(NodeLocator::runs) ?: NodeDownload.installed()?.takeIf(NodeLocator::runs)
+        if (found == null) {
+            val first = there.firstOrNull() ?: throw AhubException("AHUB_NODE_MISSING", Texts.t("error.nodeMissing", NodeLocator.MIN_MAJOR))
+            throw AhubException("AHUB_NODE_OLD", Texts.t("error.nodeOld", NodeLocator.version(first).ifEmpty { first }, NodeLocator.MIN_MAJOR))
         }
-        val major = NodeLocator.major(output)
-        if (major == null || major < NodeLocator.MIN_MAJOR)
-            throw AhubException("AHUB_NODE_OLD", Texts.t("error.nodeOld", output.trim().ifEmpty { found }, NodeLocator.MIN_MAJOR))
         nodeFound = found
         return found
     }

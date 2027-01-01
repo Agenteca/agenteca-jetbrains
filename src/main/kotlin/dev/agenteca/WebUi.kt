@@ -116,7 +116,7 @@ private fun errorText(e: Throwable): String = e.message ?: e.toString()
 class OpenRequest(val ref: String, val title: String, val webUrl: String? = null, val action: String? = null, val identity: String? = null)
 
 /** Catalog, installed packages and updates. */
-class SidebarController(parent: Disposable, private val cli: AhubCli, private val files: ProjectFiles, private val moved: () -> Unit, private val open: (OpenRequest) -> Unit) {
+class SidebarController(parent: Disposable, private val cli: AhubCli, private val files: ProjectFiles, private val moved: () -> Unit, private val getNode: ((Int) -> Unit, (Throwable?) -> Unit) -> Unit, private val open: (OpenRequest) -> Unit) {
     private val page = WebPage(parent, "sidebar", ::receive)
     private var tab = "catalog"
     private var query = ""
@@ -130,7 +130,10 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
     private var entries: Map<String, WebModel.Entry> = emptyMap()
     private var loading = true
     private var error: String? = null
-    private var fix: JsonObject? = null
+    private var failure: Throwable? = null
+
+    /** How far the download of Node.js is, while there is one. */
+    private var percent: Int? = null
     private var catalog = JsonArray()
     private var packs = JsonArray()
     private var installed = JsonArray()
@@ -157,7 +160,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             usage?.let { addProperty("usage", it) }
             addProperty("loading", loading)
             error?.let { addProperty("error", it) }
-            fix?.let { add("fix", it) }
+            WebModel.fix(failure, percent)?.let { add("fix", it) }
             add("catalog", catalog)
             add("packs", packs)
             add("installed", installed)
@@ -187,10 +190,9 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             val (packsRead, whole) = others
             val (list, outdated, search) = read
             packs = WebModel.packCards(packsRead)
-            val failure = listOf(list, outdated, search).mapNotNull { it.exceptionOrNull() }
+            failure = listOf(list, outdated, search).mapNotNull { it.exceptionOrNull() }
                 .firstOrNull { it !is AhubException || it.code != "NOT_FOUND" }
             error = failure?.let(::errorText)
-            fix = WebModel.fix(failure)
             lastSearch = search.getOrNull()
             (if (q.isBlank()) lastSearch else whole)?.let { entries = WebModel.entries(it) }
             installed = list.getOrNull()?.let { WebModel.installedCards(it, entries) } ?: JsonArray()
@@ -204,6 +206,20 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
             loading = false
             post()
             watch.follow(lastList)
+        }
+    }
+
+    /** Node.js, asked for by a click: the list comes by itself once it is there. */
+    private fun downloadNode() {
+        if (percent != null) return
+        percent = 0
+        post()
+        getNode({ onUi { if (percent != null) { percent = it; post() } } }) { failed ->
+            percent = null
+            if (failed == null) return@getNode load()
+            failure = failed
+            error = errorText(failed)
+            post()
         }
     }
 
@@ -223,6 +239,7 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
                 load()
             }
             "refresh" -> load()
+            "getNode" -> downloadNode()
             "usage" -> {
                 usage = m.get("tag")?.takeIf { it.isJsonPrimitive }?.asString
                 catalog = lastSearch?.let { WebModel.catalogCards(it, lastList, tools, usage) } ?: JsonArray()
@@ -682,7 +699,7 @@ class AgentecaWebUi(private val toolWindow: ToolWindow, private val cli: AhubCli
 
     fun install() {
         val factory = ContentFactory.getInstance()
-        sidebar = SidebarController(toolWindow.disposable, cli, files, { tabsReadAgain(null) }, ::openPackage)
+        sidebar = SidebarController(toolWindow.disposable, cli, files, { tabsReadAgain(null) }, { progress, done -> NodeDownload.inBackground(toolWindow.project, progress, done) }, ::openPackage)
         val main = factory.createContent(sidebar.component, Texts.t("tab.catalog"), false).apply { isCloseable = false }
         toolWindow.contentManager.addContent(main)
         files.onChange(::readAgain)

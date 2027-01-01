@@ -232,15 +232,28 @@
       )
     );
   }
-  var fixButtons = (fix) => h(
+  var fixBlock = (fix) => fix.busy ? h("p", { class: "notice", role: "status" }, fix.busy) : h(
     "div",
-    { class: "actions pad" },
+    { class: "pad" },
+    fix.note ? h("p", { class: "muted" }, fix.note) : null,
     h(
-      "button",
-      { class: "btn accent", onclick: () => vscode.postMessage({ type: "openWeb", url: fix.url }) },
-      fix.text
-    ),
-    h("button", { class: "btn", onclick: () => vscode.postMessage({ type: "refresh" }) }, fix.again)
+      "div",
+      { class: "actions" },
+      fix.get ? h(
+        "button",
+        { class: "btn accent", onclick: () => vscode.postMessage({ type: "getNode" }) },
+        fix.get
+      ) : null,
+      h(
+        "button",
+        {
+          class: fix.get ? "btn" : "btn accent",
+          onclick: () => vscode.postMessage({ type: "openWeb", url: fix.url })
+        },
+        fix.text
+      ),
+      h("button", { class: "btn", onclick: () => vscode.postMessage({ type: "refresh" }) }, fix.again)
+    )
   );
   function renderSidebar(state) {
     sidebar = state;
@@ -320,8 +333,8 @@
           tab("updates", s.updatesTab, state.updates.length)
         )
       ),
-      state.error ? h("p", { class: state.fix ? "notice" : "notice danger", role: "alert" }, state.error) : null,
-      state.error && state.fix ? fixButtons(state.fix) : null,
+      state.error && !state.fix?.busy ? h("p", { class: state.fix ? "notice" : "notice danger", role: "alert" }, state.error) : null,
+      state.error && state.fix ? fixBlock(state.fix) : null,
       state.alert ? h(
         "div",
         { class: "notice danger", role: "status" },
