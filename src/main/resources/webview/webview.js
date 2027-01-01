@@ -384,12 +384,13 @@
     remove: { title: s.beforeRemove, apply: s.removeNow }
   })[kind];
   function planSentences(plan) {
-    const services = plan.runs.filter((r) => r.kind === "mcp" && /^https?:/.test(r.detail)).length;
+    const services = plan.runs.filter((r) => r.service);
     const lines = [
       [s.writes, plan.write.length + plan.config.length],
       [s.deletes, plan.remove.length],
-      [s.programs, plan.runs.length - services],
-      [s.services, services]
+      [s.programs, plan.runs.length - services.length],
+      // The address of a service can be written in two ways, according to the tool.
+      [s.services, new Set(services.map((r) => r.name)).size]
     ];
     return h(
       "ul",
