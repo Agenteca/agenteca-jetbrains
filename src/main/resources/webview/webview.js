@@ -309,7 +309,7 @@
       installed: () => state.installed.map(cardItem),
       updates: () => state.updates.map(cardItem)
     }[state.tab]();
-    const offline = state.tab === "installed" ? void 0 : state.unreachable;
+    const offline = state.tab === "installed" || state.loading ? void 0 : state.unreachable;
     const empty = {
       catalog: s.noResult,
       packs: s.noPack,
