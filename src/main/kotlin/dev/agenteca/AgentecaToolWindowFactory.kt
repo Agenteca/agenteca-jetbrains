@@ -285,6 +285,7 @@ private class ToolsDialog(project: Project) : DialogWrapper(project) {
         "qwen" to "Qwen Code",
         "trae" to "TRAE",
         "zcode" to "ZCode",
+        "agent-skills" to "Windsurf, Kiro, Zed…",
     ).map { (id, label) -> id to JBCheckBox(label) }
 
     init {
@@ -296,7 +297,7 @@ private class ToolsDialog(project: Project) : DialogWrapper(project) {
 
     override fun createCenterPanel(): JComponent = JPanel(BorderLayout(0, JBUI.scale(8))).apply {
         add(com.intellij.ui.components.JBLabel(Texts.t("tools.none")), BorderLayout.NORTH)
-        // Fifteen tools: two columns keep the dialog short.
+        // Seventeen boxes: two columns keep the dialog short.
         add(JPanel(java.awt.GridLayout(0, 2, JBUI.scale(16), 0)).apply { boxes.forEach { add(it.second) } }, BorderLayout.CENTER)
     }
 }

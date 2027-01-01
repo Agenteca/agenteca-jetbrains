@@ -21,8 +21,11 @@
     { id: "qoder", label: "Qoder" },
     { id: "qwen", label: "Qwen Code" },
     { id: "trae", label: "TRAE" },
-    { id: "zcode", label: "ZCode" }
+    { id: "zcode", label: "ZCode" },
+    // Every other assistant that reads the shared folder `.agents/skills`: three names say it better than « others ».
+    { id: "agent-skills", label: "Windsurf, Kiro, Zed\u2026" }
   ];
+  var NAMED_TOOLS = TOOLS.filter((x) => x.id !== "agent-skills");
   var toolLabel = (id) => TOOLS.find((x) => x.id === id)?.label ?? id;
   var MAIN_TOOLS = ["claude", "codex", "copilot", "cursor", "gemini"];
   var allToolsOpen = false;
@@ -92,11 +95,11 @@
       letters
     );
   }
-  var dots = (tools) => TOOLS.every((tool) => tools.includes(tool.id)) ? h(
+  var dots = (tools) => NAMED_TOOLS.every((tool) => tools.includes(tool.id)) ? h(
     "span",
     { class: "dots all", title: TOOLS.map((tool) => tool.label).join(", ") },
     h("span", { class: "dot all" }),
-    format(s.everyTool, String(TOOLS.length))
+    format(s.everyTool, String(NAMED_TOOLS.length))
   ) : h(
     "span",
     { class: "dots" },

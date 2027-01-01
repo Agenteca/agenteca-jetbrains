@@ -7,6 +7,10 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 ## [0.12.1] - 2027-01-01
 
+### Added
+
+- Windsurf, Kiro, Zed, Cline, Goose, Roo Code, Kilo Code, Warp and the other assistants that read the shared folder `.agents/skills`: one more choice, “Windsurf, Kiro, Zed…” (`ahub` 0.18.0). They get the skills, and the agents and commands turned into skills. What each of them keeps in a place of its own, such as MCP servers, is not set up, and the page that asks before installing says so.
+
 ### Security
 
 - An automation (hook) of an extension that is written in two parts, a program and its arguments, is no longer installed without its arguments (since `ahub` 0.15.1): `bash` alone runs what the assistant sends it, your words included. In the catalog, `mercadopago` and `stripe` were concerned. The next update of a project takes these automations out.
