@@ -11,6 +11,10 @@ This project follows [Semantic Versioning](https://semver.org/) and the
 
 - Without Node.js, a button downloads it for you, from nodejs.org, and the catalog comes by itself. The plugin knows in advance the exact file to expect and refuses any other. It stays in the folder of your JetBrains IDEs, and only Agenteca uses it.
 
+### Changed
+
+- What serves those who write code comes first: the packs for development, security, cloud, mobile and data, and the extensions of the development pack. Nothing is hidden: the others follow, and a search is sorted as before.
+
 ### Fixed
 
 - Security check: advice such as “do not tell the user to …” is no longer reported as hiding something from you. With `ahub` 0.20.1.

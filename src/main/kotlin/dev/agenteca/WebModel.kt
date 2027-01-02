@@ -242,6 +242,29 @@ object WebModel {
         )
     }
 
+    /** The packs for those who write code, which an IDE shows before the others. */
+    val CODE_PACKS = listOf("development", "security", "cloud", "mobile", "data")
+
+    /**
+     * [data] with the entries of the public catalog in its list [key] sorted: those that [names] lists first and in
+     * its order. The others follow as they were; those of a private space or of another catalog do not move.
+     */
+    fun putFirst(data: JsonObject, key: String, names: List<String>): JsonObject {
+        fun movable(e: JsonObject) = e.str("registry") == "agenteca" && e.obj("space") == null
+        val entries = data.arr(key).objects()
+        val sorted = entries.filter(::movable).sortedBy { e -> names.indexOf(e.str("name") ?: "").let { if (it < 0) names.size else it } }.iterator()
+        return data.deepCopy().apply { add(key, JsonArray().apply { entries.forEach { add(if (movable(it)) sorted.next() else it) } }) }
+    }
+
+    /** The packages of a pack in the order it shows them: what it installs, the other tasks, the software. */
+    fun packNames(packs: JsonObject?): List<String> {
+        val pack = packs?.arr("packs")?.objects()?.firstOrNull() ?: return emptyList()
+        return packOrder(pack).mapNotNull { it.str("name") }
+    }
+
+    private fun packOrder(pack: JsonObject): List<JsonObject> =
+        (pack.arr("packages").objects() + pack.arr("offered").objects()).partition { it.obj("choice")?.str("kind") != "app" }.let { (tasks, apps) -> tasks + apps }
+
     /** The packs of the catalogs, as lines of the list. */
     fun packCards(packs: JsonObject?): JsonArray = JsonArray().apply {
         for (p in packs?.arr("packs")?.objects().orEmpty()) {
@@ -262,8 +285,7 @@ object WebModel {
     fun packView(pack: JsonObject, list: JsonObject?): JsonObject = JsonObject().apply {
         pack.str("description")?.let { addProperty("description", it) }
         pack.str("webUrl")?.takeIf { Regex("^https?://").containsMatchIn(it) }?.let { addProperty("webUrl", it) }
-        val (apps, tasks) = (pack.arr("packages").objects() + pack.arr("offered").objects()).partition { it.obj("choice")?.str("kind") == "app" }
-        val results = tasks + apps
+        val results = packOrder(pack)
         val cards = catalogCards(JsonObject().apply { add("results", JsonArray().apply { results.forEach(::add) }) }, list, emptyList())
         add(
             "items",

@@ -185,8 +185,10 @@ class SidebarController(parent: Disposable, private val cli: AhubCli, private va
         val t = tools
         // A search typed before the first list came: the installed ones need it for their clear names.
         val needsAll = q.isNotBlank() && entries.isEmpty()
+        // What an IDE shows first when nothing is searched, read meanwhile; without it, the order of the catalog.
+        val code = if (q.isBlank()) ApplicationManager.getApplication().executeOnPooledThread<JsonObject?> { runCatching { cli.packData("development@agenteca") }.getOrNull() } else null
         // The packs come last and may fail alone: the rest works without them.
-        offUi({ if (files.reading()) onUi(moved); Triple(runCatching { cli.listData() }, runCatching { cli.outdatedData() }, runCatching { cli.searchData(q) }) to (runCatching { cli.packsData() }.getOrNull() to if (needsAll) runCatching { cli.searchData("") }.getOrNull() else null) to runCatching { cli.spacesData() }.getOrNull() }) { outcome ->
+        offUi({ if (files.reading()) onUi(moved); Triple(runCatching { cli.listData() }, runCatching { cli.outdatedData() }, runCatching { cli.searchData(q).let { found -> code?.get()?.let { WebModel.putFirst(found, "results", WebModel.packNames(it)) } ?: found } }) to (runCatching { WebModel.putFirst(cli.packsData(), "packs", WebModel.CODE_PACKS) }.getOrNull() to if (needsAll) runCatching { cli.searchData("") }.getOrNull() else null) to runCatching { cli.spacesData() }.getOrNull() }) { outcome ->
             if (id != loadId) return@offUi
             val (lists, account) = outcome.getOrThrow()
             val (read, others) = lists

@@ -325,6 +325,26 @@ class WebModelTest {
     }
 
     @Test
+    fun `what serves those who write code comes first, and nothing else moves`() {
+        fun names(data: com.google.gson.JsonObject, key: String) = data.getAsJsonArray(key).map { it.asJsonObject.get("name").asString }
+        fun parse(json: String) = com.google.gson.JsonParser.parseString(json).asJsonObject
+        val packs = parse("""{"packs":[${listOf("everyday-life", "sales", "data", "development", "legal").joinToString(",") { """{"name":"$it","registry":"agenteca"}""" }}]}""")
+        assertEquals(listOf("development", "data", "everyday-life", "sales", "legal"), names(WebModel.putFirst(packs, "packs", WebModel.CODE_PACKS), "packs"))
+        val found = parse(
+            """{"results":[{"name":"ours","registry":"agenteca","space":{"name":"acme"}},{"name":"docx","registry":"agenteca"},
+              {"name":"tdd","registry":"acme"},{"name":"github","registry":"agenteca"},{"name":"tdd","registry":"agenteca"}]}""",
+        )
+        val pack = parse(
+            """{"packs":[{"packages":[{"name":"superpowers"}],"offered":[{"name":"github","choice":{"kind":"app"}},{"name":"tdd","choice":{"kind":"task"}}]}]}""",
+        )
+        assertEquals(listOf("superpowers", "tdd", "github"), WebModel.packNames(pack))
+        val sorted = WebModel.putFirst(found, "results", WebModel.packNames(pack))
+        assertEquals(listOf("ours", "tdd", "tdd", "github", "docx"), names(sorted, "results"))
+        assertEquals("acme", sorted.getAsJsonArray("results")[2].asJsonObject.get("registry").asString)
+        assertEquals("an older ahub has no packs", names(found, "results"), names(WebModel.putFirst(found, "results", WebModel.packNames(null)), "results"))
+    }
+
+    @Test
     fun `every text of the web interface exists`() {
         val strings = WebModel.strings()
         for ((key, value) in strings.entrySet()) assertFalse(key, value.asString.isBlank() || value.asString.startsWith("web."))
